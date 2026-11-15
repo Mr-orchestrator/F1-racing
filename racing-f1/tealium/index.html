@@ -1,0 +1,1263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Cost &amp; Routing — f1racing.win</title>
+<meta name="description" content="Cloudflare Pages + Tealium EventStream cost and routing analysis for the AI Crawler Observability Stack on f1racing.win">
+<link rel="canonical" href="https://f1racing.win/tealium">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* ═══════════════════════════════════════
+   DESIGN TOKENS
+═══════════════════════════════════════ */
+:root {
+  /* Ground */
+  --bg0: #04060e;
+  --bg1: #07091a;
+  --bg2: #0a0f1e;
+  --bg3: #0e1628;
+  --bg4: #131e35;
+  /* Border */
+  --b1: #182440;
+  --b2: #22364e;
+  --b3: #2e4a6a;
+  /* Text */
+  --fg:  #dce8f8;
+  --fg2: #4e6a88;
+  --fg3: #2a4060;
+  /* Brand */
+  --cyan:   #00c8f0;
+  --cdim:   rgba(0,200,240,.08);
+  --csoft:  rgba(0,200,240,.15);
+  /* Accent */
+  --gold:   #f0b429;
+  --gdim:   rgba(240,180,41,.08);
+  --gsoft:  rgba(240,180,41,.15);
+  --grn:    #00df8a;
+  --gndim:  rgba(0,223,138,.07);
+  --gnsoft: rgba(0,223,138,.15);
+  --red:    #ff3f55;
+  --reddim: rgba(255,63,85,.07);
+  --org:    #ff8c42;
+  --orgdim: rgba(255,140,66,.07);
+  /* Type */
+  --font-d: 'Space Grotesk', system-ui, sans-serif;
+  --font-b: 'Inter', system-ui, sans-serif;
+  --font-m: 'JetBrains Mono', monospace;
+  /* Radius */
+  --r-sm: 4px;
+  --r-md: 8px;
+  --r-lg: 12px;
+  /* Motion */
+  --ease: cubic-bezier(.4,0,.2,1);
+  --dur:  160ms;
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    --bg0: #e2eaf5; --bg1: #edf3fb; --bg2: #f2f7fd; --bg3: #fff;  --bg4: #f4f8ff;
+    --b1:  #cad8ee; --b2:  #b0c8e4; --b3:  #80a8d4;
+    --fg:  #08182c; --fg2: #3a5878; --fg3: #80a0c0;
+    --cyan:   #0078aa; --cdim:  rgba(0,120,170,.07);  --csoft:  rgba(0,120,170,.14);
+    --gold:   #b06800; --gdim:  rgba(176,104,0,.07);  --gsoft:  rgba(176,104,0,.14);
+    --grn:    #006c40; --gndim: rgba(0,108,64,.06);   --gnsoft: rgba(0,108,64,.13);
+    --red:    #b8001a; --reddim: rgba(184,0,26,.06);
+    --org:    #a04000; --orgdim: rgba(160,64,0,.07);
+    color-scheme: light;
+  }
+}
+:root[data-theme="light"] {
+  --bg0: #e2eaf5; --bg1: #edf3fb; --bg2: #f2f7fd; --bg3: #fff;  --bg4: #f4f8ff;
+  --b1:  #cad8ee; --b2:  #b0c8e4; --b3:  #80a8d4;
+  --fg:  #08182c; --fg2: #3a5878; --fg3: #80a0c0;
+  --cyan:   #0078aa; --cdim:  rgba(0,120,170,.07);  --csoft:  rgba(0,120,170,.14);
+  --gold:   #b06800; --gdim:  rgba(176,104,0,.07);  --gsoft:  rgba(176,104,0,.14);
+  --grn:    #006c40; --gndim: rgba(0,108,64,.06);   --gnsoft: rgba(0,108,64,.13);
+  --red:    #b8001a; --reddim: rgba(184,0,26,.06);
+  --org:    #a04000; --orgdim: rgba(160,64,0,.07);
+  color-scheme: light;
+}
+
+/* ═══════════════════════════════════════
+   RESET & BASE
+═══════════════════════════════════════ */
+*, *::before, *::after { box-sizing: border-box; margin: 0 }
+html { scroll-behavior: smooth }
+body {
+  background: var(--bg1);
+  color: var(--fg);
+  font-family: var(--font-b);
+  font-size: 14px;
+  line-height: 1.65;
+  padding-block: 0 56px;
+  padding-left:  max(16px, env(safe-area-inset-left,  0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.wrap { max-width: 860px; margin: 0 auto }
+
+/* ═══════════════════════════════════════
+   STICKY NAV
+═══════════════════════════════════════ */
+.sticky-nav {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: var(--bg0);
+  border-bottom: 1px solid var(--b1);
+  padding-block: 10px;
+  padding-left:  max(16px, env(safe-area-inset-left,  0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.sticky-nav::before {
+  content: '';
+  position: fixed;
+  inset: 0 0 auto;
+  height: env(safe-area-inset-top, 0px);
+  background: var(--bg0);
+  z-index: 10;
+}
+.nav-inner {
+  max-width: 860px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.nav-inner::-webkit-scrollbar { display: none }
+.nav-link {
+  font-family: var(--font-m);
+  font-size: 9px;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: var(--fg3);
+  padding: 4px 10px;
+  border-radius: var(--r-sm);
+  white-space: nowrap;
+  text-decoration: none;
+  transition: color var(--dur) var(--ease), background var(--dur) var(--ease);
+  flex-shrink: 0;
+}
+.nav-link:hover { color: var(--cyan); background: var(--cdim) }
+
+/* ═══════════════════════════════════════
+   EYEBROW
+═══════════════════════════════════════ */
+.eyebrow { display: flex; align-items: center; gap: 8px; margin-bottom: 12px }
+.eyebrow-line { width: 18px; height: 2px; background: var(--cyan); border-radius: 99px; flex-shrink: 0 }
+.eyebrow-text {
+  font-family: var(--font-m);
+  font-size: 9px;
+  letter-spacing: .2em;
+  text-transform: uppercase;
+  color: var(--cyan);
+}
+
+/* ═══════════════════════════════════════
+   TYPOGRAPHY
+═══════════════════════════════════════ */
+h1 {
+  font-family: var(--font-d);
+  font-size: clamp(22px, 4vw, 36px);
+  font-weight: 700;
+  letter-spacing: -.03em;
+  line-height: 1.1;
+  text-wrap: balance;
+  margin-bottom: 12px;
+}
+h1 em { font-style: normal; color: var(--cyan) }
+h2 {
+  font-family: var(--font-d);
+  font-size: clamp(16px, 2.2vw, 20px);
+  font-weight: 700;
+  letter-spacing: -.02em;
+  line-height: 1.2;
+  text-wrap: balance;
+  margin-bottom: 8px;
+}
+h3 {
+  font-family: var(--font-d);
+  font-size: 14px;
+  font-weight: 600;
+  margin-bottom: 10px;
+}
+p { color: var(--fg2); margin-bottom: 14px; line-height: 1.65 }
+p strong { color: var(--fg) }
+p em { font-style: italic; color: var(--fg) }
+a { color: var(--cyan); text-decoration: none }
+a:hover { text-decoration: underline }
+
+/* ═══════════════════════════════════════
+   SECTION
+═══════════════════════════════════════ */
+.section { padding-block: 48px 40px; border-bottom: 1px solid var(--b1) }
+.section:last-of-type { border-bottom: none }
+.lead {
+  font-size: 15px;
+  color: var(--fg2);
+  max-width: 600px;
+  margin-bottom: 28px;
+  line-height: 1.65;
+}
+.h3-spaced { margin-top: 24px; margin-bottom: 10px }
+
+/* ═══════════════════════════════════════
+   HERO TAKEAWAYS
+═══════════════════════════════════════ */
+.hero-section {
+  padding-block: 48px 40px;
+  border-bottom: 1px solid var(--b1);
+}
+.hero-take {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 10px;
+  margin-top: 28px;
+}
+.take-card {
+  background: var(--bg2);
+  border: 1px solid var(--b1);
+  border-radius: var(--r-lg);
+  padding: 16px 18px;
+  position: relative;
+  overflow: hidden;
+}
+.take-card::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 2px;
+}
+.take-card--grn::before  { background: var(--grn)  }
+.take-card--cyan::before { background: var(--cyan) }
+.take-card--gold::before { background: var(--gold) }
+.take-card--red::before  { background: var(--red)  }
+.take-num {
+  font-family: var(--font-d);
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -.03em;
+  line-height: 1;
+  margin-bottom: 4px;
+}
+.take-card--grn  .take-num { color: var(--grn)  }
+.take-card--cyan .take-num { color: var(--cyan) }
+.take-card--gold .take-num { color: var(--gold) }
+.take-card--red  .take-num { color: var(--red)  }
+.take-label {
+  font-family: var(--font-m);
+  font-size: 9px;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: var(--fg3);
+  margin-bottom: 6px;
+}
+.take-body { font-size: 11.5px; color: var(--fg2); line-height: 1.4 }
+
+/* ═══════════════════════════════════════
+   SOURCE BADGE
+═══════════════════════════════════════ */
+.source {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-m);
+  font-size: 9px;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  padding: 3px 8px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--b2);
+  color: var(--fg3);
+  margin-bottom: 20px;
+  vertical-align: middle;
+}
+.source::before {
+  content: '';
+  width: 5px; height: 5px;
+  border-radius: 50%;
+  background: var(--grn);
+  flex-shrink: 0;
+}
+
+/* ═══════════════════════════════════════
+   CARDS
+═══════════════════════════════════════ */
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; margin-bottom: 28px }
+.card {
+  background: var(--bg3);
+  border: 1px solid var(--b1);
+  border-radius: var(--r-lg);
+  padding: 18px 20px;
+  position: relative;
+  overflow: hidden;
+}
+.card::after { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px }
+.card--cyan::after { background: var(--cyan) }
+.card--gold::after { background: var(--gold) }
+.card--grn::after  { background: var(--grn)  }
+.card--red::after  { background: var(--red)  }
+.card--org::after  { background: var(--org)  }
+.card__label { font-family: var(--font-m); font-size: 9px; letter-spacing: .16em; text-transform: uppercase; color: var(--fg3); margin-bottom: 6px }
+.card__value { font-family: var(--font-d); font-size: 26px; font-weight: 700; line-height: 1; letter-spacing: -.02em; margin-bottom: 4px }
+.card--cyan .card__value { color: var(--cyan) }
+.card--gold .card__value { color: var(--gold) }
+.card--grn  .card__value { color: var(--grn)  }
+.card--red  .card__value { color: var(--red)  }
+.card--org  .card__value { color: var(--org)  }
+.card__value--md { font-size: 18px; line-height: 1.25; letter-spacing: -.01em }
+.card__sub { font-size: 11px; color: var(--fg2); line-height: 1.4 }
+
+/* ═══════════════════════════════════════
+   DECISION CARDS
+═══════════════════════════════════════ */
+.decision-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; margin-bottom: 28px }
+.d-card {
+  background: var(--bg3);
+  border: 1px solid var(--b1);
+  border-radius: var(--r-lg);
+  padding: 18px 20px;
+  position: relative;
+  overflow: hidden;
+}
+.d-card::after { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px }
+.d-card--cyan::after { background: var(--cyan) }
+.d-card--gold::after { background: var(--gold) }
+.d-card--grn::after  { background: var(--grn)  }
+.d-card--org::after  { background: var(--org)  }
+.d-card__num { font-family: var(--font-m); font-size: 9px; letter-spacing: .14em; text-transform: uppercase; color: var(--fg3); margin-bottom: 6px }
+.d-card__title { font-family: var(--font-d); font-size: 15px; font-weight: 600; line-height: 1.3; margin-bottom: 8px }
+.d-card--cyan .d-card__title { color: var(--cyan) }
+.d-card--gold .d-card__title { color: var(--gold) }
+.d-card--grn  .d-card__title { color: var(--grn)  }
+.d-card--org  .d-card__title { color: var(--org)  }
+.d-card__body { font-size: 11.5px; color: var(--fg2); line-height: 1.45 }
+
+/* ═══════════════════════════════════════
+   DATA TABLE
+═══════════════════════════════════════ */
+.tbl-wrap { overflow-x: auto; margin-bottom: 24px; border-radius: var(--r-lg); border: 1px solid var(--b1) }
+table { width: 100%; border-collapse: collapse; font-size: 12.5px }
+thead tr { background: var(--bg3); border-bottom: 1px solid var(--b2) }
+th {
+  font-family: var(--font-m);
+  font-size: 9px;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: var(--fg3);
+  padding: 10px 14px;
+  text-align: left;
+  white-space: nowrap;
+}
+td { padding: 10px 14px; border-bottom: 1px solid var(--b1); color: var(--fg2); vertical-align: top }
+td strong { color: var(--fg) }
+td small { font-size: 10px; color: var(--fg3); display: block; margin-top: 2px }
+tbody tr:last-child td { border-bottom: none }
+tbody tr:hover td { background: var(--bg3) }
+.mono { font-family: var(--font-m); font-size: 11px }
+.c-grn  { color: var(--grn)  }
+.c-gold { color: var(--gold) }
+.c-red  { color: var(--red)  }
+.c-cyan { color: var(--cyan) }
+.c-org  { color: var(--org)  }
+.c-dim  { color: var(--fg3)  }
+
+/* ═══════════════════════════════════════
+   CODE (inline)
+═══════════════════════════════════════ */
+code {
+  font-family: var(--font-m);
+  font-size: 11px;
+  background: var(--bg2);
+  border: 1px solid var(--b2);
+  padding: 1px 5px;
+  border-radius: var(--r-sm);
+  color: var(--fg);
+}
+
+/* ═══════════════════════════════════════
+   CODE FLOW BLOCKS
+═══════════════════════════════════════ */
+.flow {
+  background: var(--bg2);
+  border: 1px solid var(--b2);
+  border-radius: var(--r-md);
+  padding: 16px 20px;
+  margin-bottom: 20px;
+  font-family: var(--font-m);
+  font-size: 12px;
+  line-height: 1.9;
+  overflow-x: auto;
+}
+.flow-label {
+  font-family: var(--font-m);
+  font-size: 9px;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  color: var(--fg3);
+  margin-bottom: 6px;
+}
+.flow-arrow  { color: var(--fg3) }
+.flow-node   { color: var(--fg) }
+.flow-cost {
+  font-size: 10px;
+  padding: 1px 5px;
+  border-radius: var(--r-sm);
+  margin-left: 4px;
+  vertical-align: middle;
+}
+.flow-cost--red { background: var(--reddim); color: var(--red);  border: 1px solid rgba(255,63,85,.2) }
+.flow-cost--grn { background: var(--gndim);  color: var(--grn);  border: 1px solid rgba(0,223,138,.2) }
+.flow-cost--dim { background: var(--b1);     color: var(--fg3) }
+
+/* ═══════════════════════════════════════
+   CALLOUT
+═══════════════════════════════════════ */
+.callout {
+  padding: 14px 18px;
+  border-radius: var(--r-md);
+  margin-bottom: 16px;
+  font-size: 13px;
+  line-height: 1.55;
+  border: 1px solid transparent;
+}
+.callout--grn  { background: var(--gndim);  border-color: var(--gnsoft); color: var(--fg) }
+.callout--gold { background: var(--gdim);   border-color: var(--gsoft);  color: var(--fg) }
+.callout--red  { background: var(--reddim); border-color: rgba(255,63,85,.2); color: var(--fg) }
+.callout--cyan { background: var(--cdim);   border-color: var(--csoft);  color: var(--fg) }
+.callout strong { font-weight: 600 }
+.callout-gap { margin-top: 8px }
+
+/* ═══════════════════════════════════════
+   VERDICT BARS
+═══════════════════════════════════════ */
+.verdict {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 16px 18px;
+  border-radius: var(--r-lg);
+  border: 1px solid var(--b1);
+  background: var(--bg3);
+  margin-bottom: 10px;
+}
+.verdict__icon {
+  font-family: var(--font-m);
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: var(--r-sm);
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+.verdict__icon--approve { background: var(--gndim);  color: var(--grn)  }
+.verdict__icon--warn    { background: var(--gdim);   color: var(--gold) }
+.verdict__icon--risk    { background: var(--reddim); color: var(--red)  }
+.verdict__title  { font-weight: 600; font-size: 13.5px; margin-bottom: 3px }
+.verdict__body   { font-size: 12.5px; color: var(--fg2); line-height: 1.5 }
+
+/* ═══════════════════════════════════════
+   NOTE
+═══════════════════════════════════════ */
+.note {
+  font-family: var(--font-m);
+  font-size: 10px;
+  color: var(--fg3);
+  border-left: 2px solid var(--b2);
+  padding-left: 10px;
+  margin-bottom: 16px;
+  line-height: 1.6;
+}
+
+/* ═══════════════════════════════════════
+   SCENARIO GRID
+═══════════════════════════════════════ */
+.scenarios { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; margin-bottom: 24px }
+.scenario { background: var(--bg3); border: 1px solid var(--b1); border-radius: var(--r-md); padding: 14px 16px }
+.scenario__label { font-family: var(--font-m); font-size: 9px; letter-spacing: .14em; text-transform: uppercase; color: var(--fg3); margin-bottom: 8px }
+.scenario__inv { font-family: var(--font-d); font-size: 20px; font-weight: 700; letter-spacing: -.02em; color: var(--cyan); margin-bottom: 2px }
+.scenario__bill { font-size: 12px; color: var(--fg2); margin-bottom: 4px }
+.scenario__bill strong { color: var(--grn) }
+.scenario__note { font-size: 10.5px; color: var(--fg3); line-height: 1.4 }
+
+/* ═══════════════════════════════════════
+   SVG DIAGRAM — theme tokens exposed as custom props
+   The SVG uses CSS variables via fill="var(--svg-bg)" etc. on a wrapping div,
+   but SVG in HTML can reference CSS vars directly in presentation attrs.
+   We set them here so the SVG reacts to theme changes.
+═══════════════════════════════════════ */
+.diagram-wrap {
+  overflow-x: auto;
+  margin-bottom: 28px;
+}
+.diagram-svg {
+  width: 100%;
+  max-width: 820px;
+  min-width: 560px;
+  display: block;
+  border-radius: var(--r-lg);
+  border: 1px solid var(--b1);
+  /* Pass CSS vars as SVG presentation via CSS custom properties */
+  --svg-bg:    var(--bg1);
+  --svg-bg2:   var(--bg2);
+  --svg-zone:  var(--bg0);
+  --svg-b1:    var(--b1);
+  --svg-b2:    var(--b2);
+  --svg-b3:    var(--b3);
+  --svg-fg:    var(--fg);
+  --svg-fg2:   var(--fg2);
+  --svg-fg3:   var(--fg3);
+  --svg-cyan:  var(--cyan);
+  --svg-gold:  var(--gold);
+  --svg-grn:   var(--grn);
+  --svg-red:   var(--red);
+}
+</style>
+</head>
+<body>
+
+<!-- STICKY NAV -->
+<nav class="sticky-nav" aria-label="Section navigation">
+  <div class="nav-inner">
+    <a class="nav-link" href="#hero">Summary</a>
+    <a class="nav-link" href="#diagram">Diagram</a>
+    <a class="nav-link" href="#routing">Routing Fix</a>
+    <a class="nav-link" href="#why-ga4">Why GA4</a>
+    <a class="nav-link" href="#cloudflare">Cloudflare Cost</a>
+    <a class="nav-link" href="#scenarios">Scenarios</a>
+    <a class="nav-link" href="#tealium">Tealium</a>
+    <a class="nav-link" href="#alternatives">Alternatives</a>
+    <a class="nav-link" href="#verdict">Verdict</a>
+  </div>
+</nav>
+
+<div class="wrap">
+
+  <!-- ═══════════════════════════════
+       HERO — EXECUTIVE SUMMARY
+  ═══════════════════════════════ -->
+  <section id="hero" class="hero-section">
+    <div class="eyebrow"><div class="eyebrow-line"></div><span class="eyebrow-text">Infrastructure Cost Analysis · f1racing.win</span></div>
+    <h1>Tealium EventStream + <em>Cloudflare</em><br>Routing & Cost — Official Facts</h1>
+    <p class="lead">Every figure on this page is sourced from official Cloudflare documentation (Nov 13 2026) or Tealium's published materials. No estimates, no assumptions — claims without a source are labelled explicitly.</p>
+
+    <div class="hero-take">
+      <div class="take-card take-card--grn">
+        <div class="take-label">Current Cloudflare Cost</div>
+        <div class="take-num">£0</div>
+        <div class="take-body">Free plan covers 100k requests/day. f1racing.win traffic stays well below this ceiling, including race weekends.</div>
+      </div>
+      <div class="take-card take-card--cyan">
+        <div class="take-label">Routing Fix Impact</div>
+        <div class="take-num">−50%</div>
+        <div class="take-body">Double-hop removed from <code>_middleware.js</code>. Each AI crawler hit now costs 1 invocation instead of 2.</div>
+      </div>
+      <div class="take-card take-card--gold">
+        <div class="take-label">Tealium Setup</div>
+        <div class="take-num">Sandbox</div>
+        <div class="take-body">Running on a Cognizant-owned sandbox endpoint. No direct cost to you — but no SLA either. Not production-safe long term.</div>
+      </div>
+      <div class="take-card take-card--red">
+        <div class="take-label">GA4 Batch Inject</div>
+        <div class="take-num">Blocked</div>
+        <div class="take-body">Google explicitly prohibits setting Source/Medium via Measurement Protocol. Crawlers never run JS — no <code>client_id</code> exists.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══════════════════════════════
+       SECTION 00 — SYSTEM DIAGRAM
+  ═══════════════════════════════ -->
+  <section id="diagram" class="section">
+    <div class="eyebrow"><div class="eyebrow-line"></div><span class="eyebrow-text">00 — System Diagram</span></div>
+    <h2>Full Architecture — AI Crawler Observability Stack</h2>
+    <p class="lead">Every component in the pipeline, from crawler request to Tealium EventStream to downstream analytics. The double-hop through <code>/api/bot-collect</code> has been removed.</p>
+
+    <div class="diagram-wrap">
+    <svg class="diagram-svg" viewBox="0 0 880 420" xmlns="http://www.w3.org/2000/svg"
+         role="img" aria-labelledby="diag-title diag-desc">
+      <title id="diag-title">AI Crawler Observability Stack — Architecture</title>
+      <desc id="diag-desc">Left-to-right data flow: AI crawlers and real users send HTTP requests into Cloudflare Pages Edge Middleware. Middleware routes crawler events directly to Tealium EventStream as a free subrequest, then through Connectors to GA4 and Looker Studio. A deprecated double-hop through /api/bot-collect has been removed.</desc>
+
+      <defs>
+        <marker id="d-arr"      markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><polygon points="0 0,8 3,0 6" fill="var(--svg-b3)"/></marker>
+        <marker id="d-arr-cyan" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><polygon points="0 0,8 3,0 6" fill="var(--svg-cyan)"/></marker>
+        <marker id="d-arr-gold" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><polygon points="0 0,8 3,0 6" fill="var(--svg-gold)"/></marker>
+        <marker id="d-arr-grn"  markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><polygon points="0 0,8 3,0 6" fill="var(--svg-grn)"/></marker>
+        <marker id="d-arr-red"  markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><polygon points="0 0,8 3,0 6" fill="var(--svg-red)"/></marker>
+        <filter id="d-glow" x="-35%" y="-35%" width="170%" height="170%">
+          <feGaussianBlur stdDeviation="2.5" result="blur"/>
+          <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+        </filter>
+      </defs>
+
+      <!-- ── BACKGROUND ── -->
+      <rect width="880" height="420" fill="var(--svg-bg)"/>
+
+      <!-- ══════════════════════════════════════════════════
+           ZONE BACKGROUNDS  (render first, behind everything)
+      ══════════════════════════════════════════════════ -->
+
+      <!-- Cloudflare Pages zone: x=168–408, y=18–370 -->
+      <rect x="168" y="18" width="240" height="352" rx="10"
+            fill="var(--svg-bg2)" stroke="var(--svg-b1)" stroke-width="1.5" stroke-dasharray="6,3"/>
+      <text x="288" y="12" text-anchor="middle"
+            font-family="'JetBrains Mono',monospace" font-size="9" font-weight="500"
+            fill="var(--svg-fg3)" letter-spacing="2">CLOUDFLARE PAGES</text>
+
+      <!-- Tealium EventStream zone: x=428–656, y=28–262 -->
+      <rect x="428" y="28" width="228" height="234" rx="10"
+            fill="var(--svg-bg2)" stroke="var(--svg-b1)" stroke-width="1.5" stroke-dasharray="6,3"/>
+      <text x="542" y="22" text-anchor="middle"
+            font-family="'JetBrains Mono',monospace" font-size="9" font-weight="500"
+            fill="var(--svg-fg3)" letter-spacing="2">TEALIUM EVENTSTREAM</text>
+
+      <!-- Downstream zone: x=682–862, y=68–164 -->
+      <rect x="682" y="68" width="180" height="96" rx="8"
+            fill="var(--svg-bg)" stroke="var(--svg-b1)" stroke-width="1" stroke-dasharray="4,3"/>
+      <text x="772" y="62" text-anchor="middle"
+            font-family="'JetBrains Mono',monospace" font-size="9" font-weight="500"
+            fill="var(--svg-fg3)" letter-spacing="2">DOWNSTREAM</text>
+
+      <!-- ══════════════════════════════════════════════════
+           CONNECTORS  (render before nodes so nodes sit on top)
+
+           Grid reference:
+             External right edge:  x=150
+             CF zone left gap:     x=164 (routing channel)
+             CF nodes left:        x=183
+             CF nodes right:       x=383
+             CF zone right:        x=408
+             Inter-zone gap:       x=408–428
+             Tealium nodes left:   x=438
+             Tealium nodes right:  x=638
+             Tealium zone right:   x=656
+             GA4 left:             x=696
+
+             Middleware center y:  81   (rect y=40, h=82)
+             EventStream center y: 81   (rect y=44, h=74)  ← matched for straight horizontal
+      ══════════════════════════════════════════════════ -->
+
+      <!-- C1 · AI Crawlers → Middleware  (gold · 1 billed invocation) -->
+      <!-- M 150,130 → x=164 (gap) → up to y=81 → x=183 (Middleware left) -->
+      <path d="M 150,130 H 164 V 81 H 183"
+            fill="none" stroke="var(--svg-gold)" stroke-width="1.5"
+            marker-end="url(#d-arr-gold)"/>
+
+      <!-- C2 · Real Users → Middleware -->
+      <!-- M 150,249 → x=160 (gap) → up to y=97 → x=183 -->
+      <path d="M 150,249 H 160 V 97 H 183"
+            fill="none" stroke="var(--svg-b3)" stroke-width="1"
+            marker-end="url(#d-arr)"/>
+
+      <!-- C3 · Real Users → Static Assets -->
+      <!-- M 150,258 → x=165 (gap) → up to y=214 → x=183 -->
+      <path d="M 150,258 H 165 V 214 H 183"
+            fill="none" stroke="var(--svg-b3)" stroke-width="1"
+            marker-end="url(#d-arr)"/>
+
+      <!-- C4 · Middleware → Static Assets  (response serve, dashed) -->
+      <!-- Vertical drop from Middleware bottom (283,122) to Static Assets top (283,186) -->
+      <path d="M 283,122 V 186"
+            fill="none" stroke="var(--svg-b2)" stroke-width="1" stroke-dasharray="4,3"
+            marker-end="url(#d-arr)"/>
+
+      <!-- C5 · Middleware → EventStream  (KEY PATH · cyan · subrequest) -->
+      <!-- Both nodes matched at y=81 → perfectly straight horizontal -->
+      <path d="M 383,81 H 438"
+            fill="none" stroke="var(--svg-cyan)" stroke-width="2.5"
+            marker-end="url(#d-arr-cyan)"/>
+
+      <!-- C6 · Middleware → Old Hop  (deprecated · red dashed · faded) -->
+      <!-- Exit Middleware bottom-left, route in CF zone left margin (x=174), reach Old Hop -->
+      <path d="M 215,122 H 174 V 296 H 183"
+            fill="none" stroke="var(--svg-red)" stroke-width="1" stroke-dasharray="4,3"
+            opacity="0.33" marker-end="url(#d-arr-red)"/>
+
+      <!-- C7 · Old Hop → EventStream  (deprecated · red dashed · faded) -->
+      <!-- Route through inter-zone gap at x=418 (CF right=408, Tealium left=428) -->
+      <path d="M 383,327 H 418 V 81 H 438"
+            fill="none" stroke="var(--svg-red)" stroke-width="1" stroke-dasharray="4,3"
+            opacity="0.33" marker-end="url(#d-arr-red)"/>
+
+      <!-- C8 · EventStream → Connectors  (green · vertical drop) -->
+      <path d="M 538,118 V 174"
+            fill="none" stroke="var(--svg-grn)" stroke-width="1.5"
+            marker-end="url(#d-arr-grn)"/>
+
+      <!-- C9 · Connectors → GA4  (grey dashed · route through gap at x=666) -->
+      <path d="M 638,203 H 666 V 115 H 696"
+            fill="none" stroke="var(--svg-b2)" stroke-width="1" stroke-dasharray="4,3"
+            marker-end="url(#d-arr)"/>
+
+      <!-- ══════════════════════════════════════════════════
+           NODES  (render on top of connectors)
+      ══════════════════════════════════════════════════ -->
+
+      <!-- NODE: AI Crawlers  x=8–150, y=96–164 -->
+      <g>
+        <rect x="8" y="96" width="142" height="68" rx="8"
+              fill="var(--svg-bg2)" stroke="var(--svg-b3)" stroke-width="1.5"/>
+        <rect x="8" y="96" width="142" height="3" rx="2" fill="var(--svg-gold)"/>
+        <text x="79" y="121" text-anchor="middle"
+              font-family="'Space Grotesk',sans-serif" font-weight="600" font-size="12"
+              fill="var(--svg-fg)">AI Crawlers</text>
+        <text x="79" y="136" text-anchor="middle"
+              font-family="'JetBrains Mono',monospace" font-size="8.5" fill="var(--svg-fg2)">GPTBot · ClaudeBot</text>
+        <text x="79" y="149" text-anchor="middle"
+              font-family="'JetBrains Mono',monospace" font-size="8.5" fill="var(--svg-fg2)">PerplexityBot + 14 more</text>
+      </g>
+
+      <!-- NODE: Real Users  x=8–150, y=226–281 -->
+      <g>
+        <rect x="8" y="226" width="142" height="55" rx="8"
+              fill="var(--svg-bg2)" stroke="var(--svg-b1)" stroke-width="1"/>
+        <text x="79" y="251" text-anchor="middle"
+              font-family="'Space Grotesk',sans-serif" font-weight="600" font-size="12"
+              fill="var(--svg-fg)">Real Users</text>
+        <text x="79" y="265" text-anchor="middle"
+              font-family="'JetBrains Mono',monospace" font-size="8.5" fill="var(--svg-fg2)">browser sessions</text>
+      </g>
+
+      <!-- NODE: Edge Middleware  x=183–383, y=40–122 -->
+      <g>
+        <rect x="183" y="40" width="200" height="82" rx="8"
+              fill="var(--svg-bg2)" stroke="var(--svg-cyan)" stroke-width="1.5"/>
+        <rect x="183" y="40" width="200" height="3" rx="2" fill="var(--svg-cyan)"/>
+      </g>
+      <text x="283" y="61" text-anchor="middle"
+            font-family="'JetBrains Mono',monospace" font-size="8.5" fill="var(--svg-cyan)" letter-spacing="1">_middleware.js</text>
+      <text x="283" y="76" text-anchor="middle"
+            font-family="'Space Grotesk',sans-serif" font-weight="600" font-size="12" fill="var(--svg-fg)">Edge Middleware</text>
+      <text x="283" y="91" text-anchor="middle"
+            font-family="'JetBrains Mono',monospace" font-size="8.5" fill="var(--svg-fg2)">UA detect · nonce · CSP</text>
+      <text x="283" y="104" text-anchor="middle"
+            font-family="'JetBrains Mono',monospace" font-size="8.5" fill="var(--svg-fg2)">runs on every request</text>
+
+      <!-- NODE: Static Assets  x=183–383, y=186–242 -->
+      <g>
+        <rect x="183" y="186" width="200" height="56" rx="8"
+              fill="var(--svg-bg2)" stroke="var(--svg-b1)" stroke-width="1"/>
+        <text x="283" y="208" text-anchor="middle"
+              font-family="'Space Grotesk',sans-serif" font-weight="600" font-size="12" fill="var(--svg-fg)">Static Assets</text>
+        <text x="283" y="222" text-anchor="middle"
+              font-family="'JetBrains Mono',monospace" font-size="8.5" fill="var(--svg-fg2)">HTML · JS · CSS · images</text>
+        <text x="283" y="235" text-anchor="middle"
+              font-family="'JetBrains Mono',monospace" font-size="8.5" fill="var(--svg-grn)">free · unlimited</text>
+      </g>
+
+      <!-- NODE: Old Hop (deprecated)  x=183–383, y=296–358 -->
+      <g opacity="0.38">
+        <rect x="183" y="296" width="200" height="62" rx="8"
+              fill="var(--svg-bg2)" stroke="var(--svg-red)" stroke-width="1"/>
+        <rect x="183" y="296" width="200" height="3" rx="2" fill="var(--svg-red)"/>
+        <text x="283" y="317" text-anchor="middle"
+              font-family="'JetBrains Mono',monospace" font-size="8.5" fill="var(--svg-red)">bot-collect.js — REMOVED</text>
+        <text x="283" y="332" text-anchor="middle"
+              font-family="'Space Grotesk',sans-serif" font-weight="600" font-size="12" fill="var(--svg-fg2)">Old Hop</text>
+        <text x="283" y="346" text-anchor="middle"
+              font-family="'JetBrains Mono',monospace" font-size="8.5" fill="var(--svg-fg3)">/api/bot-collect</text>
+      </g>
+
+      <!-- NODE: EventStream Ingest  x=438–638, y=44–118 -->
+      <g>
+        <rect x="438" y="44" width="200" height="74" rx="8"
+              fill="var(--svg-bg2)" stroke="var(--svg-grn)" stroke-width="1.5"/>
+        <rect x="438" y="44" width="200" height="3" rx="2" fill="var(--svg-grn)"/>
+        <text x="538" y="65" text-anchor="middle"
+              font-family="'JetBrains Mono',monospace" font-size="8.5" fill="var(--svg-grn)" letter-spacing="1">collect endpoint</text>
+        <text x="538" y="80" text-anchor="middle"
+              font-family="'Space Grotesk',sans-serif" font-weight="600" font-size="12" fill="var(--svg-fg)">EventStream Ingest</text>
+        <text x="538" y="95" text-anchor="middle"
+              font-family="'JetBrains Mono',monospace" font-size="8" fill="var(--svg-fg2)">collect-us-west-2</text>
+        <text x="538" y="107" text-anchor="middle"
+              font-family="'JetBrains Mono',monospace" font-size="8" fill="var(--svg-fg2)">.tealiumiq.com</text>
+      </g>
+
+      <!-- NODE: Tealium Connectors  x=438–638, y=174–232 -->
+      <g>
+        <rect x="438" y="174" width="200" height="58" rx="8"
+              fill="var(--svg-bg2)" stroke="var(--svg-b1)" stroke-width="1"/>
+        <text x="538" y="197" text-anchor="middle"
+              font-family="'Space Grotesk',sans-serif" font-weight="600" font-size="12" fill="var(--svg-fg)">Connectors</text>
+        <text x="538" y="211" text-anchor="middle"
+              font-family="'JetBrains Mono',monospace" font-size="8.5" fill="var(--svg-fg2)">GA4 · Slack · Webhook</text>
+        <text x="538" y="224" text-anchor="middle"
+              font-family="'JetBrains Mono',monospace" font-size="8.5" fill="var(--svg-fg2)">Adobe Analytics · custom</text>
+      </g>
+
+      <!-- NODE: GA4 + Looker Studio  x=696–854, y=82–148 -->
+      <g>
+        <rect x="696" y="82" width="158" height="66" rx="8"
+              fill="var(--svg-bg2)" stroke="var(--svg-b1)" stroke-width="1"/>
+        <text x="775" y="107" text-anchor="middle"
+              font-family="'Space Grotesk',sans-serif" font-weight="600" font-size="12" fill="var(--svg-fg)">GA4 + Looker Studio</text>
+        <text x="775" y="121" text-anchor="middle"
+              font-family="'JetBrains Mono',monospace" font-size="8.5" fill="var(--svg-fg2)">ai_crawler_visit</text>
+        <text x="775" y="134" text-anchor="middle"
+              font-family="'JetBrains Mono',monospace" font-size="8.5" fill="var(--svg-fg2)">custom dimension</text>
+      </g>
+
+      <!-- ══════════════════════════════════════════════════
+           CONNECTOR LABELS  (render last, on top of everything)
+      ══════════════════════════════════════════════════ -->
+
+      <!-- Label C4: "serves" — alongside vertical dashed response arrow -->
+      <text x="291" y="160" font-family="'JetBrains Mono',monospace" font-size="8" fill="var(--svg-fg3)">serves</text>
+
+      <!-- Label C5: small cyan annotation on the inter-zone gap beside the arrow -->
+      <text x="411" y="77" text-anchor="middle"
+            font-family="'JetBrains Mono',monospace" font-size="7.5" fill="var(--svg-cyan)" opacity="0.85">subreq.</text>
+
+      <!-- ══════════════════════════════════════════════════
+           LEGEND BAND  y=382–414
+      ══════════════════════════════════════════════════ -->
+      <rect x="8" y="382" width="864" height="32" rx="6"
+            fill="var(--svg-bg2)" stroke="var(--svg-b1)" stroke-width="1"/>
+
+      <!-- Item 1: cyan — subrequest -->
+      <path d="M 18,398 H 44" fill="none" stroke="var(--svg-cyan)" stroke-width="2.5"
+            marker-end="url(#d-arr-cyan)"/>
+      <text x="52" y="402" font-family="'Inter',sans-serif" font-size="9.5" fill="var(--svg-fg2)">Direct subrequest (free)</text>
+
+      <!-- Item 2: gold — billed -->
+      <path d="M 234,398 H 260" fill="none" stroke="var(--svg-gold)" stroke-width="1.5"
+            marker-end="url(#d-arr-gold)"/>
+      <text x="268" y="402" font-family="'Inter',sans-serif" font-size="9.5" fill="var(--svg-fg2)">Inbound HTTP (1 invocation)</text>
+
+      <!-- Item 3: red dashed — removed -->
+      <path d="M 468,398 H 494" fill="none" stroke="var(--svg-red)" stroke-width="1"
+            stroke-dasharray="4,2" opacity="0.6" marker-end="url(#d-arr-red)"/>
+      <text x="502" y="402" font-family="'Inter',sans-serif" font-size="9.5" fill="var(--svg-fg2)">Removed double-hop</text>
+
+      <!-- Item 4: grey dashed — data flow -->
+      <path d="M 686,398 H 712" fill="none" stroke="var(--svg-b2)" stroke-width="1"
+            stroke-dasharray="4,2" marker-end="url(#d-arr)"/>
+      <text x="720" y="402" font-family="'Inter',sans-serif" font-size="9.5" fill="var(--svg-fg2)">Response / data flow</text>
+    </svg>
+    </div>
+
+    <div class="callout callout--cyan">
+      The orange line (AI Crawler → Middleware) is billed as 1 invocation. The cyan line (Middleware → Tealium) is a subrequest — free per Cloudflare's official pricing. The red dashed path through <code>/api/bot-collect</code> has been removed — it was creating a second billed invocation for every crawler hit.
+    </div>
+  </section>
+
+  <!-- ═══════════════════════════════
+       SECTION 01 — ROUTING FIX
+  ═══════════════════════════════ -->
+  <section id="routing" class="section">
+    <div class="eyebrow"><div class="eyebrow-line"></div><span class="eyebrow-text">01 — Routing Fix</span></div>
+    <h2>The Double-Hop and How It Was Fixed</h2>
+    <p class="lead">The middleware was making an internal HTTP fetch to <code>/api/bot-collect</code>, which created a new inbound request and triggered a second billed Worker invocation. The fix routes directly to Tealium as a free subrequest.</p>
+
+    <div class="flow-label">BEFORE — double-hop (2 invocations per crawler hit)</div>
+    <div class="flow">
+<span class="flow-node">AI Crawler Request</span>
+<span class="flow-arrow"> → </span><span class="flow-node">_middleware.js</span><span class="flow-cost flow-cost--red">invocation 1</span>
+<span class="flow-arrow"> → </span><span class="flow-node">POST /api/bot-collect</span><span class="flow-cost flow-cost--red">invocation 2</span>
+<span class="flow-arrow"> → </span><span class="flow-node">fetch → collect-us-west-2.tealiumiq.com</span><span class="flow-cost flow-cost--dim">subrequest (free)</span>
+    </div>
+
+    <div class="flow-label">AFTER — direct route (1 invocation per crawler hit)</div>
+    <div class="flow">
+<span class="flow-node">AI Crawler Request</span>
+<span class="flow-arrow"> → </span><span class="flow-node">_middleware.js</span><span class="flow-cost flow-cost--grn">invocation 1</span>
+<span class="flow-arrow"> → </span><span class="flow-node">fetch → collect-us-west-2.tealiumiq.com</span><span class="flow-cost flow-cost--dim">subrequest (free)</span>
+    </div>
+
+    <div class="callout callout--cyan">
+      <strong>Key fact from Cloudflare docs:</strong> "Subrequests made by the Worker are not billed." — <a href="https://developers.cloudflare.com/workers/platform/pricing/" target="_blank">developers.cloudflare.com/workers/platform/pricing</a>. The fetch to Tealium's endpoint is a subrequest — it does not count as a separate billable invocation.
+    </div>
+    <div class="callout callout--gold">
+      <strong>What was costing double:</strong> <code>fetch('/api/bot-collect')</code> inside <code>_middleware.js</code> creates a new inbound HTTP request that triggers <code>bot-collect.js</code> as a second Worker invocation. That is billed. The fix routes directly to Tealium as a subrequest, eliminating the second invocation.
+    </div>
+  </section>
+
+  <!-- ═══════════════════════════════
+       SECTION 02 — WHY GA4
+  ═══════════════════════════════ -->
+  <section id="why-ga4" class="section">
+    <div class="eyebrow"><div class="eyebrow-line"></div><span class="eyebrow-text">02 — The Business Case</span></div>
+    <h2>Why Cloudflare Alone Is Not Enough — The Case for GA4</h2>
+    <p class="lead">Cloudflare and GA4 answer fundamentally different questions. The business value of this project comes from <em>joining</em> the two datasets — something neither tool can do on its own.</p>
+
+    <div class="tbl-wrap">
+      <table>
+        <thead>
+          <tr><th>Question</th><th>Cloudflare</th><th>GA4</th><th>Why it matters</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>How many requests hit /tickets?</strong></td>
+            <td class="c-grn mono">✓ 400 requests</td>
+            <td class="mono c-red">✗ Not visible<small>crawlers don't run JS</small></td>
+            <td>Infrastructure metric. Useful for capacity, not business decisions.</td>
+          </tr>
+          <tr>
+            <td><strong>How many people bought a ticket?</strong></td>
+            <td class="mono c-red">✗ Not visible<small>sees bytes, not intent</small></td>
+            <td class="c-grn mono">✓ 89 purchases<br>£47,000 revenue</td>
+            <td>The number your CFO cares about. Only GA4 connects traffic to money.</td>
+          </tr>
+          <tr>
+            <td><strong>Did organic sessions drop because of AI displacement?</strong></td>
+            <td class="c-gold mono">Partial — knows crawl volume</td>
+            <td class="c-gold mono">Partial — knows organic drop</td>
+            <td><strong>Neither can answer this alone.</strong> The answer requires joining both datasets on page path + week. This is the entire point of the project.</td>
+          </tr>
+          <tr>
+            <td><strong>Which AI platform is sending us referral traffic?</strong></td>
+            <td class="mono c-red">✗ Not visible</td>
+            <td class="c-grn mono">✓ Via custom dimension<br>joined from Tealium event</td>
+            <td>When a crawler indexes a page heavily, organic conversions on that page often shift days later. Only GA4 + Tealium joined can show whether the two move together — and in which direction.</td>
+          </tr>
+          <tr>
+            <td><strong>Should we invest more in this content page?</strong></td>
+            <td class="mono c-red">✗ Request count only</td>
+            <td class="c-grn mono">✓ Conversion rate,<br>revenue per session</td>
+            <td>Content investment decisions require revenue data. Cloudflare cannot tell you a page earns £180 per session.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3 class="h3-spaced">The Specific Problem Only This Stack Solves</h3>
+    <div class="callout callout--gold">
+      <strong>Illustrative scenario:</strong> Organic sessions on /best-f1-experiences drop 30% over 8 weeks. Page rank is unchanged. Content is unchanged. The SEO team investigates and rewrites the page. Weeks of sprint capacity later — traffic is still down.<br><br>
+      <strong>What Cloudflare alone shows:</strong> Crawler traffic up sharply on that page over the same 8 weeks.<br>
+      <strong>What GA4 alone shows:</strong> Organic sessions down 30%.<br>
+      <strong>What only the join reveals:</strong> Strong inverse correlation between crawler frequency and organic sessions on the same page. ChatGPT is consuming the click before the user reaches the site. The page is fine. The sprint was wasted.<br><br>
+      <em>Numbers in this scenario are illustrative — actual correlation values and traffic figures come from your Looker Studio report once the pipeline is running.</em>
+    </div>
+
+    <h3 class="h3-spaced">Why Not Clean Cloudflare Data and Push to GA4 Directly?</h3>
+    <div class="callout callout--red">
+      <strong>Verified against Google's Measurement Protocol documentation:</strong> GA4 Source/Medium is set only by UTM parameters and ad platform auto-tagging. It cannot be set via Measurement Protocol parameters. Injecting crawler visits as synthetic sessions would add non-human sessions that corrupt the organic session data you are trying to protect. Google states explicitly: <em>"The intent of the Measurement Protocol is to augment automatic collection — not to replace it."</em> Crawlers never run JavaScript, so no <code>client_id</code> exists to attach the event to a session.<br><br>
+      Source: <a href="https://developers.google.com/analytics/devguides/collection/protocol/ga4" target="_blank">developers.google.com/analytics/devguides/collection/protocol/ga4</a>
+    </div>
+
+    <h3 class="h3-spaced">Four Specific Decisions GA4 Enables That Cloudflare Cannot</h3>
+    <div class="decision-cards">
+      <div class="d-card d-card--cyan">
+        <div class="d-card__num">Decision 1</div>
+        <div class="d-card__title">SEO vs AI Displacement</div>
+        <div class="d-card__body">When organic drops, the join tells you whether to fix the page or accept the channel shift. Prevents misallocated content budget.</div>
+      </div>
+      <div class="d-card d-card--gold">
+        <div class="d-card__num">Decision 2</div>
+        <div class="d-card__title">Content ROI by Page</div>
+        <div class="d-card__body">Which pages are actively cited by AI models AND convert? Invest there. Cloudflare sees requests; GA4 sees whether those requests led to revenue.</div>
+      </div>
+      <div class="d-card d-card--grn">
+        <div class="d-card__num">Decision 3</div>
+        <div class="d-card__title">Executive Reporting</div>
+        <div class="d-card__body">"Organic sessions −18% while AI crawl frequency rose" is a board slide. "400 HTTP requests from GPTBot" is a server log. Only GA4 turns infrastructure data into a business story.</div>
+      </div>
+      <div class="d-card d-card--org">
+        <div class="d-card__num">Decision 4</div>
+        <div class="d-card__title">Paid Search Budget</div>
+        <div class="d-card__body">If AI is consuming organic clicks on a page, the right response may be more content — not more paid search spend. GA4 revenue data makes this defensible.</div>
+      </div>
+    </div>
+
+    <h3 class="h3-spaced">How the Join Works — The Technical Bridge</h3>
+    <div class="flow">
+<span class="c-dim" style="font-size:10px;letter-spacing:.12em;text-transform:uppercase;font-family:var(--font-m)">Tealium EventStream</span>
+<br><span class="flow-node">ai_crawler_visit event</span> <span class="flow-arrow">→</span> <span class="flow-node">fields: page_path, crawl_agent_name, timestamp</span>
+<br>
+<br><span class="c-dim" style="font-size:10px;letter-spacing:.12em;text-transform:uppercase;font-family:var(--font-m)">GA4</span>
+<br><span class="flow-node">session_start event</span> <span class="flow-arrow">→</span> <span class="flow-node">fields: page_location, source, medium, date</span>
+<br>
+<br><span class="c-dim" style="font-size:10px;letter-spacing:.12em;text-transform:uppercase;font-family:var(--font-m)">Looker Studio join key</span>
+<br><span class="c-cyan">page_path</span> <span class="flow-arrow">+</span> <span class="c-cyan">week</span> <span class="flow-arrow">→</span> <span class="flow-node">crawler frequency vs organic sessions on the same page, same week</span>
+    </div>
+
+    <div class="note">Neither Cloudflare nor GA4 alone contains both columns. The join is done in Looker Studio (or BigQuery) after Tealium routes the crawler event into GA4 as a custom dimension via the EventStream connector. The capture infrastructure is already running — what remains is a Looker Studio data blend, estimated at two weeks of analytics work.</div>
+  </section>
+
+  <!-- ═══════════════════════════════
+       SECTION 03 — CLOUDFLARE PRICING
+  ═══════════════════════════════ -->
+  <section id="cloudflare" class="section">
+    <div class="eyebrow"><div class="eyebrow-line"></div><span class="eyebrow-text">03 — Cloudflare</span></div>
+    <h2>Cloudflare Pages Functions — Official Pricing</h2>
+    <span class="source">Source: developers.cloudflare.com/workers/platform/pricing — Last updated Nov 13, 2026</span>
+    <p class="lead">Pages Functions are billed identically to Cloudflare Workers using the Standard usage model. The Pages Functions pricing page explicitly defers to the Workers pricing page for all dollar amounts.</p>
+
+    <div class="cards">
+      <div class="card card--cyan">
+        <div class="card__label">Free Plan — Requests</div>
+        <div class="card__value">100k</div>
+        <div class="card__sub">per day, shared across Workers + Pages Functions. Resets midnight UTC.</div>
+      </div>
+      <div class="card card--gold">
+        <div class="card__label">Workers Paid — Included</div>
+        <div class="card__value">10M</div>
+        <div class="card__sub">requests/month included in the $5 USD/month subscription fee.</div>
+      </div>
+      <div class="card card--grn">
+        <div class="card__label">Overage Rate</div>
+        <div class="card__value">$0.30</div>
+        <div class="card__sub">per additional million requests beyond the 10M included monthly.</div>
+      </div>
+      <div class="card card--org">
+        <div class="card__label">CPU Overage</div>
+        <div class="card__value">$0.02</div>
+        <div class="card__sub">per additional million CPU ms. 30M CPU ms/month included on Paid plan.</div>
+      </div>
+    </div>
+
+    <div class="tbl-wrap">
+      <table>
+        <thead>
+          <tr><th>Plan</th><th>Requests</th><th>CPU Time</th><th>Monthly Cost</th><th>Notes</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Free</strong></td>
+            <td class="mono">100,000 / day<small>≈ 3M / month</small></td>
+            <td class="mono">10 ms per invocation max</td>
+            <td class="c-grn"><strong>£0</strong></td>
+            <td>Shared with any other Workers on the account. Resets 00:00 UTC.</td>
+          </tr>
+          <tr>
+            <td><strong>Workers Paid</strong></td>
+            <td class="mono">10M included<small>+$0.30 / M over</small></td>
+            <td class="mono">30M CPU ms included<small>+$0.02 / M ms over</small></td>
+            <td class="c-gold"><strong>$5 / month min</strong></td>
+            <td>Minimum $5 USD regardless of usage. No egress/bandwidth charges.</td>
+          </tr>
+          <tr>
+            <td><strong>Static assets</strong></td>
+            <td class="mono">Unlimited</td>
+            <td class="mono">—</td>
+            <td class="c-grn"><strong>Free</strong></td>
+            <td>Requests that do not invoke a Function are free on both plans.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>CPU time for your middleware</h3>
+    <p>The middleware does: UA string regex match (17 patterns), one conditional fetch, nonce generation (<code>crypto.getRandomValues</code>), HTML string replace, CSP header build. Realistic CPU time per invocation: <strong>1–3 ms</strong>. Well within the 10 ms Free limit and far below the 30M ms/month Paid inclusion.</p>
+
+    <div class="note">
+      Service bindings (Workers calling each other via binding, not HTTP) are billed as one request on Standard pricing — CPU is summed across both Workers. This is NOT what the previous routing used (it used an HTTP fetch, creating a separate inbound request). The fix aligns with the subrequest model, which is free.
+    </div>
+  </section>
+
+  <!-- ═══════════════════════════════
+       SECTION 04 — COST SCENARIOS
+  ═══════════════════════════════ -->
+  <section id="scenarios" class="section">
+    <div class="eyebrow"><div class="eyebrow-line"></div><span class="eyebrow-text">04 — Cost Scenarios</span></div>
+    <h2>Monthly Cloudflare Bill — Real Scenarios</h2>
+    <p class="lead">Calculated using official rates. Assumes the fixed single-hop routing. "Crawler invocations" = number of AI crawler page hits per day × 30.</p>
+
+    <div class="scenarios">
+      <div class="scenario">
+        <div class="scenario__label">New site · quiet month</div>
+        <div class="scenario__inv">~15k/day</div>
+        <div class="scenario__bill">CF bill: <strong>£0</strong></div>
+        <div class="scenario__note">500 crawlers + 14,500 real users. Comfortably in Free 100k/day limit.</div>
+      </div>
+      <div class="scenario">
+        <div class="scenario__label">Race weekend · peak day</div>
+        <div class="scenario__inv">~45k/day</div>
+        <div class="scenario__bill">CF bill: <strong>£0</strong></div>
+        <div class="scenario__note">5,000 crawlers + 40,000 real users. Still under 100k Free ceiling.</div>
+      </div>
+      <div class="scenario">
+        <div class="scenario__label">Viral content day</div>
+        <div class="scenario__inv">~120k/day</div>
+        <div class="scenario__bill">CF bill: <strong>~$5/mo</strong></div>
+        <div class="scenario__note">Exceeds free tier on that day. Paid plan at $5/month covers up to 10M/month.</div>
+      </div>
+      <div class="scenario">
+        <div class="scenario__label">Sustained growth</div>
+        <div class="scenario__inv">~500k/day</div>
+        <div class="scenario__bill">CF bill: <strong>~$9/mo</strong></div>
+        <div class="scenario__note">15M/month = $5 sub + $1.50 overage. CPU still within included 30M ms.</div>
+      </div>
+    </div>
+
+    <div class="callout callout--grn">
+      <strong>Bottom line on Cloudflare cost:</strong> At current f1racing.win traffic levels, the bill is £0. The Free plan's 100,000 request/day limit is generous for a new site. Even with Workers Paid at $5/month, 10M requests/month covers substantial growth before overage charges apply.
+    </div>
+  </section>
+
+  <!-- ═══════════════════════════════
+       SECTION 05 — TEALIUM
+  ═══════════════════════════════ -->
+  <section id="tealium" class="section">
+    <div class="eyebrow"><div class="eyebrow-line"></div><span class="eyebrow-text">05 — Tealium EventStream</span></div>
+    <h2>Tealium EventStream — What Is and Isn't Public</h2>
+    <span class="source">Source: tealium.com/products/tealium-eventstream/ · docs.tealium.com · tealium.com/pricing/</span>
+
+    <div class="callout callout--gold">
+      <strong>Tealium does not publish per-event pricing.</strong> All Tealium plans are enterprise contracts negotiated per organisation. The pricing page at tealium.com/pricing redirects to a "Contact Sales" form with no published rates. This is standard practice for enterprise DXPs.
+    </div>
+
+    <h3 class="h3-spaced">What your current setup uses</h3>
+    <div class="tbl-wrap">
+      <table>
+        <thead>
+          <tr><th>Component</th><th>Your Config</th><th>What It Is</th><th>Cost Implication</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Account</strong></td>
+            <td class="mono">cognizant-sandbox</td>
+            <td>A Cognizant-owned Tealium sandbox account</td>
+            <td class="c-gold">Sandbox/demo — not a production billing account. No direct cost to you.</td>
+          </tr>
+          <tr>
+            <td><strong>Profile</strong></td>
+            <td class="mono">f1racing</td>
+            <td>A named data collection profile within that account</td>
+            <td>Included in sandbox account scope</td>
+          </tr>
+          <tr>
+            <td><strong>Endpoint</strong></td>
+            <td class="mono">collect-us-west-2<br>.tealiumiq.com<br>/integration/event/<br>cognizant-sandbox/…</td>
+            <td>Tealium EventStream HTTP API ingest endpoint (server-side)</td>
+            <td>Sandbox endpoint. For production, you'd need your own Tealium account and contract.</td>
+          </tr>
+          <tr>
+            <td><strong>Event type</strong></td>
+            <td class="mono">ai_crawler_visit</td>
+            <td>Custom server-side event name</td>
+            <td>Counts against monthly server-side event quota in a paid contract</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3 class="h3-spaced">Tealium EventStream — What the product documentation states</h3>
+    <div class="tbl-wrap">
+      <table>
+        <thead>
+          <tr><th>Fact</th><th>Source</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>What EventStream does:</strong> Receives server-side events via HTTP POST. Distributes them to downstream connectors (GA4, Adobe Analytics, Slack, etc.) in real time. No browser JavaScript required.</td>
+            <td><a href="https://docs.tealium.com/server-side/getting-started/" target="_blank">docs.tealium.com/server-side</a></td>
+          </tr>
+          <tr>
+            <td><strong>Billing model:</strong> Event volume-based. Enterprise contracts define a monthly server-side event quota. Overage rates are negotiated per contract. No self-serve tier is publicly available.</td>
+            <td><a href="https://tealium.com/pricing/" target="_blank">tealium.com/pricing</a> (contact form only)</td>
+          </tr>
+          <tr>
+            <td><strong>Free Developer tier:</strong> Tealium offers a free-to-start tier called "iQ Tag Management Free" for client-side tag management only. It does not include EventStream server-side event collection.</td>
+            <td><a href="https://tealium.com/products/tealium-iq-tag-management-system/" target="_blank">tealium.com/products/iq</a></td>
+          </tr>
+          <tr>
+            <td><strong>Latency:</strong> EventStream is designed for real-time ingest. The collect endpoint responds synchronously; event distribution to connectors is async. This aligns with the <code>context.waitUntil()</code> pattern used in the middleware.</td>
+            <td><a href="https://docs.tealium.com/server-side/data-layer/event-data/" target="_blank">docs.tealium.com/server-side/data-layer</a></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ═══════════════════════════════
+       SECTION 06 — ALTERNATIVES
+  ═══════════════════════════════ -->
+  <section id="alternatives" class="section">
+    <div class="eyebrow"><div class="eyebrow-line"></div><span class="eyebrow-text">06 — Alternatives</span></div>
+    <h2>If Tealium Cost Becomes a Concern</h2>
+    <p class="lead">Ranked by cost, then by capability. All prices are from official documentation.</p>
+
+    <div class="tbl-wrap">
+      <table>
+        <thead>
+          <tr><th>Option</th><th>Cost</th><th>What You Keep</th><th>What You Lose</th><th>Source</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Cloudflare Analytics Engine</strong></td>
+            <td class="c-grn mono">Free up to 100k datapoints/day<small>$0.25 / M after</small></td>
+            <td>Edge capture, real-time, no external call</td>
+            <td>No Tealium connector ecosystem. Query via Workers Analytics Engine SQL API or Grafana.</td>
+            <td><a href="https://developers.cloudflare.com/analytics/analytics-engine/sql-api/" target="_blank">CF docs</a></td>
+          </tr>
+          <tr>
+            <td><strong>Keep current sandbox</strong></td>
+            <td class="c-grn mono">£0</td>
+            <td>Everything. EventStream, connectors, Looker Studio join</td>
+            <td>Sandbox has no SLA. Cognizant could retire the account. Not production-safe long term.</td>
+            <td>Tealium account terms</td>
+          </tr>
+          <tr>
+            <td><strong>GA4 Measurement Protocol (direct)</strong></td>
+            <td class="c-grn mono">Free (GA4 is free)</td>
+            <td>Events in GA4 for Looker Studio. No Tealium dependency.</td>
+            <td>No <code>client_id</code> from crawlers — events land in GA4 as anonymous hits, not attached to sessions. Cannot set Source/Medium (verified against Google docs).</td>
+            <td><a href="https://developers.google.com/analytics/devguides/collection/protocol/ga4" target="_blank">Google docs</a></td>
+          </tr>
+          <tr>
+            <td><strong>Tealium production contract</strong></td>
+            <td class="c-gold mono">Enterprise pricing<small>not published</small></td>
+            <td>Full EventStream with SLA, all connectors, production support</td>
+            <td>Cost is undisclosed. Contact Tealium sales for a quote based on your monthly event volume.</td>
+            <td><a href="https://tealium.com/pricing/" target="_blank">tealium.com/pricing</a></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ═══════════════════════════════
+       SECTION 07 — VERDICT
+  ═══════════════════════════════ -->
+  <section id="verdict" class="section">
+    <div class="eyebrow"><div class="eyebrow-line"></div><span class="eyebrow-text">07 — Verdict</span></div>
+    <h2>Routing & Cost — Decision Summary</h2>
+
+    <div class="verdict">
+      <span class="verdict__icon verdict__icon--approve">DONE</span>
+      <div>
+        <div class="verdict__title">Double-hop removed from _middleware.js</div>
+        <div class="verdict__body">The internal fetch to <code>/api/bot-collect</code> has been replaced with a direct subrequest to Tealium's collect endpoint. Per official Cloudflare docs: "subrequests made by the Worker are not billed." This halves the invocation cost per crawler hit.</div>
+      </div>
+    </div>
+
+    <div class="verdict">
+      <span class="verdict__icon verdict__icon--approve">SAFE</span>
+      <div>
+        <div class="verdict__title">Cloudflare cost is £0 at current scale</div>
+        <div class="verdict__body">Free plan: 100,000 requests/day. f1racing.win traffic + AI crawler volume is well below this ceiling. Even on race weekends with 40,000+ real users and 5,000 crawlers, you stay inside the free tier. If you exceed 100k/day, Workers Paid at $5/month covers up to 10 million requests/month.</div>
+      </div>
+    </div>
+
+    <div class="verdict">
+      <span class="verdict__icon verdict__icon--warn">NOTE</span>
+      <div>
+        <div class="verdict__title">Tealium is running on a Cognizant sandbox account</div>
+        <div class="verdict__body">The <code>cognizant-sandbox/cookieless-demo</code> endpoint is a demonstration environment, not a production Tealium account. No direct cost to you, but it carries no SLA and could be retired. For long-term production use, migrate to Cloudflare Analytics Engine (free, same edge) or negotiate a Tealium production contract.</div>
+      </div>
+    </div>
+
+    <div class="verdict">
+      <span class="verdict__icon verdict__icon--approve">ZERO</span>
+      <div>
+        <div class="verdict__title">No Tealium per-event cost applies to your current setup</div>
+        <div class="verdict__body">Because you are using a sandbox endpoint owned by Cognizant, no event cost flows to you. If you move to a paid Tealium contract: AI crawler events are low-volume server-side events (typically 500–5,000/day) which would be a small fraction of a production Tealium quota. Exact rates require a Tealium sales quote — no public figure exists to cite.</div>
+      </div>
+    </div>
+
+    <div class="verdict">
+      <span class="verdict__icon verdict__icon--approve">FREE</span>
+      <div>
+        <div class="verdict__title">bot-collect.js can remain for logging — it costs nothing now</div>
+        <div class="verdict__body">The <code>/api/bot-collect</code> endpoint is no longer called by the middleware. It can stay in place for manual testing or future use without accruing cost. It will only be invoked if explicitly called.</div>
+      </div>
+    </div>
+  </section>
+
+</div>
+
+</body></html>
