@@ -1,9 +1,9 @@
 // @ts-check
 const { test, expect } = require('@playwright/test');
 
-const URL = '/tealium';
+const URL = '/tealium.html';
 
-test.describe('tealium/index.html', () => {
+test.describe('tealium.html', () => {
 
   test('page loads with correct title', async ({ page }) => {
     await page.goto(URL);
