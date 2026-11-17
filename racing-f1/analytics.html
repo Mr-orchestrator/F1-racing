@@ -1,0 +1,1259 @@
+<title>Analytics AI Dashboard Guide</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* ── Layout: dark-first, sticky nav, full-width sections with .wrap inner ── */
+:root {
+  --bg0: #080d18; --bg1: #0f1623; --bg2: #161f30; --bg3: #1e2a3f; --bg4: #243247;
+  --b1: #2a3a55; --b2: #3a5070;
+  --fg: #e2eaf8; --fg2: #8fa8cc; --fg3: #546d90;
+  --blue:  #4f9cf9; --bdim: rgba(79,156,249,.10); --bsoft: rgba(79,156,249,.18);
+  --cyan:  #22d3ee; --cdim: rgba(34,211,238,.08); --csoft: rgba(34,211,238,.15);
+  --grn:   #34d399; --gdim: rgba(52,211,153,.08);
+  --gold:  #fbbf24; --oddim: rgba(251,191,36,.08);
+  --red:   #f87171; --reddim: rgba(248,113,113,.08);
+  --purp:  #a78bfa; --pdim: rgba(167,139,250,.08);
+  --r-sm: 6px; --r-md: 10px; --r-lg: 14px;
+  --font-h: 'Space Grotesk', system-ui, sans-serif;
+  --font-b: 'Inter', system-ui, sans-serif;
+  --font-m: 'JetBrains Mono', 'Courier New', monospace;
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    --bg0: #e8eef8; --bg1: #f0f5fc; --bg2: #f7faff; --bg3: #fff; --bg4: #f4f8ff;
+    --b1: #c8d8ee; --b2: #aac0e0;
+    --fg: #0a1628; --fg2: #3a5878; --fg3: #7090b8;
+    --blue: #2563eb; --bdim: rgba(37,99,235,.07); --bsoft: rgba(37,99,235,.13);
+    --cyan: #0891b2; --cdim: rgba(8,145,178,.07); --csoft: rgba(8,145,178,.13);
+    --grn: #059669; --gdim: rgba(5,150,105,.07);
+    --gold: #d97706; --oddim: rgba(217,119,6,.07);
+    --red: #dc2626; --reddim: rgba(220,38,38,.07);
+    --purp: #7c3aed; --pdim: rgba(124,58,237,.07);
+    color-scheme: light;
+  }
+}
+:root[data-theme="light"] {
+  --bg0: #e8eef8; --bg1: #f0f5fc; --bg2: #f7faff; --bg3: #fff; --bg4: #f4f8ff;
+  --b1: #c8d8ee; --b2: #aac0e0;
+  --fg: #0a1628; --fg2: #3a5878; --fg3: #7090b8;
+  --blue: #2563eb; --bdim: rgba(37,99,235,.07); --bsoft: rgba(37,99,235,.13);
+  --cyan: #0891b2; --cdim: rgba(8,145,178,.07); --csoft: rgba(8,145,178,.13);
+  --grn: #059669; --gdim: rgba(5,150,105,.07);
+  --gold: #d97706; --oddim: rgba(217,119,6,.07);
+  --red: #dc2626; --reddim: rgba(220,38,38,.07);
+  --purp: #7c3aed; --pdim: rgba(124,58,237,.07);
+  color-scheme: light;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0 }
+html { scroll-behavior: smooth; overflow-x: hidden }
+body {
+  background: var(--bg0); color: var(--fg);
+  font-family: var(--font-b); font-size: 14px; line-height: 1.65;
+  padding-block: 0 64px;
+  padding-left:  max(16px, env(safe-area-inset-left,  0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  overflow-x: hidden;
+}
+.wrap { max-width: 920px; margin: 0 auto }
+
+/* ── NAV ── */
+.sticky-nav {
+  position: sticky; top: 0; z-index: 20;
+  background: var(--bg0); border-bottom: 1px solid var(--b1);
+  padding-block: 10px;
+  padding-left:  max(16px, env(safe-area-inset-left,  0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  overflow: hidden;
+}
+.nav-inner {
+  max-width: 920px; margin: 0 auto;
+  display: flex; align-items: center; gap: 2px;
+  overflow-x: auto; scrollbar-width: none;
+}
+.nav-inner::-webkit-scrollbar { display: none }
+.nav-link {
+  font-family: var(--font-h); font-size: 9.5px; letter-spacing: .12em;
+  text-transform: uppercase; white-space: nowrap;
+  color: var(--fg3); text-decoration: none;
+  padding: 6px 10px; border-radius: var(--r-sm);
+  transition: color .15s, background .15s;
+}
+.nav-link:hover, .nav-link.active { color: var(--blue); background: var(--bdim) }
+
+/* ── SECTION BASE ── */
+.section { padding-block: 56px 48px; border-bottom: 1px solid var(--b1) }
+.section:last-child { border-bottom: none }
+.eyebrow {
+  display: flex; align-items: center; gap: 8px; margin-bottom: 10px;
+  font-family: var(--font-m); font-size: 10px; letter-spacing: .15em;
+  text-transform: uppercase; color: var(--fg3);
+}
+.eyebrow-line { width: 20px; height: 2px; border-radius: 2px; flex-shrink: 0 }
+h2 {
+  font-family: var(--font-h); font-size: clamp(22px, 4vw, 30px);
+  font-weight: 700; line-height: 1.2; text-wrap: balance; margin-bottom: 10px;
+}
+h3 { font-family: var(--font-h); font-size: 17px; font-weight: 600; margin-bottom: 12px; text-wrap: balance }
+h4 { font-family: var(--font-h); font-size: 13px; font-weight: 600; margin-bottom: 8px; color: var(--fg2) }
+p { max-width: 72ch; margin-bottom: 16px; color: var(--fg2) }
+p:last-child { margin-bottom: 0 }
+.lead { font-size: 15px; color: var(--fg); margin-bottom: 20px; max-width: 68ch }
+.source { font-family: var(--font-m); font-size: 10px; color: var(--fg3); display: block; margin-bottom: 20px }
+a { color: var(--blue); text-decoration: none }
+a:hover { text-decoration: underline }
+
+/* ── HERO CARDS ── */
+.hero-cards {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px;
+  margin-top: 28px;
+}
+.hcard {
+  background: var(--bg2); border: 1px solid var(--b1); border-radius: var(--r-lg);
+  padding: 18px 16px; position: relative; overflow: hidden;
+}
+.hcard::before {
+  content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px;
+}
+.hcard--blue::before  { background: var(--blue) }
+.hcard--cyan::before  { background: var(--cyan) }
+.hcard--grn::before   { background: var(--grn) }
+.hcard--gold::before  { background: var(--gold) }
+.hcard--purp::before  { background: var(--purp) }
+.hcard__label { font-family: var(--font-m); font-size: 9px; letter-spacing: .15em; text-transform: uppercase; color: var(--fg3); margin-bottom: 6px }
+.hcard__val { font-family: var(--font-h); font-size: 22px; font-weight: 700; line-height: 1 }
+.hcard--blue .hcard__val  { color: var(--blue)  }
+.hcard--cyan .hcard__val  { color: var(--cyan)  }
+.hcard--grn .hcard__val   { color: var(--grn)   }
+.hcard--gold .hcard__val  { color: var(--gold)  }
+.hcard--purp .hcard__val  { color: var(--purp)  }
+.hcard__desc { font-size: 12px; color: var(--fg3); margin-top: 6px; line-height: 1.4 }
+
+/* ── ARCH SVG ── */
+.diagram-wrap { overflow-x: auto; margin-block: 32px; border-radius: var(--r-lg); border: 1px solid var(--b1) }
+svg.arch { display: block; min-width: 700px }
+
+/* ── CALLOUT ── */
+.callout {
+  border-radius: var(--r-md); padding: 14px 16px; margin-block: 20px;
+  font-size: 13px; line-height: 1.6; border-left: 3px solid;
+}
+.callout--blue  { background: var(--bdim); border-color: var(--blue); color: var(--fg2) }
+.callout--cyan  { background: var(--cdim); border-color: var(--cyan); color: var(--fg2) }
+.callout--grn   { background: var(--gdim); border-color: var(--grn);  color: var(--fg2) }
+.callout--gold  { background: var(--oddim); border-color: var(--gold); color: var(--fg2) }
+.callout--purp  { background: var(--pdim); border-color: var(--purp); color: var(--fg2) }
+.callout strong { color: var(--fg) }
+
+/* ── STEPS ── */
+.steps { display: flex; flex-direction: column; gap: 10px; margin-block: 20px }
+.step { display: flex; gap: 14px; align-items: flex-start }
+.step__num {
+  flex-shrink: 0; width: 26px; height: 26px; border-radius: 50%;
+  background: var(--bdim); border: 1px solid var(--blue);
+  font-family: var(--font-h); font-size: 11px; font-weight: 700; color: var(--blue);
+  display: flex; align-items: center; justify-content: center;
+}
+.step__body { font-size: 13px; color: var(--fg2); padding-top: 3px }
+.step__body strong { color: var(--fg) }
+
+/* ── TABLES ── */
+.tbl-wrap {
+  overflow-x: auto; margin-block: 20px;
+  border-radius: var(--r-lg); border: 1px solid var(--b1);
+}
+table { width: 100%; border-collapse: collapse; font-size: 12.5px; min-width: 520px }
+thead th {
+  background: var(--bg3); font-family: var(--font-h); font-size: 10px;
+  font-weight: 600; letter-spacing: .10em; text-transform: uppercase;
+  color: var(--fg3); padding: 10px 14px; text-align: left;
+  border-bottom: 1px solid var(--b1); white-space: nowrap;
+}
+tbody td { padding: 9px 14px; border-bottom: 1px solid var(--b1); color: var(--fg2); vertical-align: top }
+tbody tr:last-child td { border-bottom: none }
+tbody tr:hover td { background: var(--bg2) }
+td:first-child, th:first-child { font-family: var(--font-m); font-size: 11.5px; color: var(--fg) }
+.tag {
+  display: inline-block; font-family: var(--font-m); font-size: 9.5px;
+  padding: 2px 7px; border-radius: 4px; margin-right: 4px; white-space: nowrap;
+}
+.tag--blue  { background: var(--bdim); color: var(--blue);  border: 1px solid var(--blue) }
+.tag--cyan  { background: var(--cdim); color: var(--cyan);  border: 1px solid var(--cyan) }
+.tag--grn   { background: var(--gdim); color: var(--grn);   border: 1px solid var(--grn) }
+.tag--gold  { background: var(--oddim);color: var(--gold);  border: 1px solid var(--gold) }
+.tag--purp  { background: var(--pdim); color: var(--purp);  border: 1px solid var(--purp) }
+.tag--red   { background: var(--reddim);color: var(--red);  border: 1px solid var(--red) }
+
+/* ── CODE BLOCK ── */
+.code-wrap { overflow-x: auto; margin-block: 16px; border-radius: var(--r-md) }
+pre {
+  background: var(--bg3); border: 1px solid var(--b1);
+  font-family: var(--font-m); font-size: 11.5px; line-height: 1.7;
+  padding: 16px 18px; border-radius: var(--r-md); color: var(--fg2);
+  min-width: max-content;
+}
+.kw  { color: var(--purp) }
+.fn  { color: var(--blue)  }
+.str { color: var(--grn)   }
+.cm  { color: var(--fg3)   }
+.num { color: var(--gold)  }
+
+/* ── GENIE CARDS ── */
+.genie-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; margin-block: 20px }
+.genie-card {
+  background: var(--bg2); border: 1px solid var(--b1); border-radius: var(--r-lg); padding: 16px;
+}
+.genie-card__q { font-size: 13px; color: var(--fg); margin-bottom: 8px; font-style: italic }
+.genie-card__q::before { content: '"'; color: var(--purp) }
+.genie-card__q::after  { content: '"'; color: var(--purp) }
+.genie-card__a { font-size: 11.5px; color: var(--fg3) }
+
+/* ── 2-COL LAYOUT ── */
+.two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-block: 20px }
+@media (max-width: 600px) { .two-col { grid-template-columns: 1fr } }
+
+/* ── KPI GRID ── */
+.kpi-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; margin-block: 20px }
+.kpi {
+  background: var(--bg2); border: 1px solid var(--b1); border-radius: var(--r-md);
+  padding: 14px 16px;
+}
+.kpi__label { font-size: 11px; color: var(--fg3); margin-bottom: 4px }
+.kpi__chart-type { font-family: var(--font-m); font-size: 10px; color: var(--cyan); margin-top: 6px }
+.kpi__dims { font-size: 11px; color: var(--fg3); margin-top: 4px }
+
+/* ── SECTION SEPARATORS ── */
+.h3-gap { margin-top: 32px }
+</style>
+
+<nav class="sticky-nav" aria-label="Section navigation">
+  <div class="nav-inner">
+    <a class="nav-link" href="#why">Why This</a>
+    <a class="nav-link" href="#overview">Overview</a>
+    <a class="nav-link" href="#ga4-setup">GA4 Setup</a>
+    <a class="nav-link" href="#ga4-schema">GA4 Schema</a>
+    <a class="nav-link" href="#gads-setup">Google Ads</a>
+    <a class="nav-link" href="#cf-setup">Cloudflare</a>
+    <a class="nav-link" href="#bq-model">BigQuery Model</a>
+    <a class="nav-link" href="#databricks">Databricks Genie</a>
+    <a class="nav-link" href="#dashboard">Dashboard</a>
+  </div>
+</nav>
+
+<!-- ═══ WHY ═══ -->
+<section id="why" class="section">
+  <div class="wrap">
+    <div class="eyebrow"><div class="eyebrow-line" style="background:var(--gold)"></div>Business Case</div>
+    <h2>Why Build This — and What Problem It Actually Solves</h2>
+    <p class="lead">Most marketing teams already pay for GA4, Google Ads, and BigQuery. The data is there. The gap is that it sits in three separate silos with no shared key, no combined view, and no way to ask cross-channel questions without a week of analyst time.</p>
+
+    <div class="callout callout--gold">
+      <strong>The core problem:</strong> GA4 tells you <em>what users did on site</em>. Google Ads tells you <em>what you spent to get them there</em>. Without a join, you cannot answer the most important question in paid marketing: <strong>which campaigns actually drove revenue, not just clicks.</strong>
+    </div>
+
+    <h3 class="h3-gap">The five decisions this stack makes possible</h3>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr><th>Decision</th><th>Without this stack</th><th>With this stack</th><th>Business impact</th></tr></thead>
+        <tbody>
+          <tr>
+            <td>Which campaigns to scale vs cut</td>
+            <td>Rely on Google Ads' own reported ROAS — inflated by attribution overlap and view-throughs</td>
+            <td>GCLID-joined revenue from GA4 purchase events against actual ad spend</td>
+            <td>Stop over-funding campaigns that look good in Ads UI but drive low-quality sessions</td>
+          </tr>
+          <tr>
+            <td>Which landing pages convert paid traffic</td>
+            <td>GA4 conversion rate is blended across all channels; Ads shows only clicks</td>
+            <td>Filter <code>gclid IS NOT NULL</code> → group by <code>landing_page</code> → <code>purchase_revenue / sessions</code></td>
+            <td>Direct CRO budget to pages that handle paid traffic, not organic</td>
+          </tr>
+          <tr>
+            <td>Budget allocation by device</td>
+            <td>Ads device split shows CTR; GA4 device split shows sessions — different user bases</td>
+            <td>Joined table: same session ID, both device dimension and ad cost</td>
+            <td>Bid modifiers informed by actual revenue-per-click by device, not just CTR</td>
+          </tr>
+          <tr>
+            <td>Keyword quality vs revenue</td>
+            <td>Quality Score in Ads UI; revenue in GA4 — no link between them</td>
+            <td>Quality Score + CPA + downstream purchase value in one table</td>
+            <td>Pause high-spend keywords that have low Quality Score <em>and</em> low post-click revenue</td>
+          </tr>
+          <tr>
+            <td>Answering ad-hoc exec questions</td>
+            <td>Analyst writes bespoke SQL, 2–5 days turnaround</td>
+            <td>Databricks Genie: plain-English question → SQL → answer in seconds</td>
+            <td>Marketing and finance teams self-serve without blocking data team</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3 class="h3-gap">Why not just use Google Ads' built-in reporting?</h3>
+    <div class="two-col">
+      <div class="hcard" style="border-radius:var(--r-lg);padding:18px;border-color:var(--b1);background:var(--reddim);border:1px solid var(--red)">
+        <div class="hcard__label" style="color:var(--red)">Google Ads reporting — limitations</div>
+        <ul style="font-size:12.5px;color:var(--fg2);margin-top:8px;padding-left:16px;line-height:1.9">
+          <li>Conversion counting is Ads-side only — does not see GA4 events</li>
+          <li>Attribution model defaults to data-driven (black box)</li>
+          <li>Cannot cross-reference with on-site behaviour (scroll depth, session duration)</li>
+          <li>No access to raw event data — only aggregated reports</li>
+          <li>Cannot blend with non-Google channels (email, organic, direct)</li>
+          <li>Impression share and Quality Score not joinable to revenue</li>
+        </ul>
+      </div>
+      <div class="hcard" style="border-radius:var(--r-lg);padding:18px;background:var(--gdim);border:1px solid var(--grn)">
+        <div class="hcard__label" style="color:var(--grn)">BigQuery + Databricks Genie — what you gain</div>
+        <ul style="font-size:12.5px;color:var(--fg2);margin-top:8px;padding-left:16px;line-height:1.9">
+          <li>Event-level join via GCLID — exact click-to-revenue path</li>
+          <li>Your own attribution model (first-touch, last-touch, linear)</li>
+          <li>On-site behaviour (engagement time, pages per session) for every paid visit</li>
+          <li>Raw data: query any dimension combination, any date range</li>
+          <li>Blend paid, organic, email, direct in one place</li>
+          <li>Genie answers questions in natural language — no SQL required by end users</li>
+        </ul>
+      </div>
+    </div>
+
+    <h3 class="h3-gap">Cost vs value — is it worth it?</h3>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr><th>Component</th><th>Cost</th><th>What you get</th></tr></thead>
+        <tbody>
+          <tr><td>GA4 → BigQuery export</td><td><span class="tag tag--grn">Free</span> (native link)</td><td>Full event-level data, daily + intraday tables, unlimited history on GA4 360</td></tr>
+          <tr><td>Google Ads Data Transfer</td><td><span class="tag tag--grn">Free</span> (transfer itself)</td><td>Campaign, ad group, keyword, geo performance — all fields daily</td></tr>
+          <tr><td>BigQuery storage</td><td>~$0.02/GB/month</td><td>12 months of event data for a mid-size site: ~$2–10/month</td></tr>
+          <tr><td>BigQuery query cost</td><td>$5/TB scanned</td><td>Use partitioning + clustering to keep daily dashboard queries under 1GB ($0.005/run)</td></tr>
+          <tr><td>Databricks (SQL warehouse)</td><td>From ~$0.22/DBU</td><td>Start with an XS serverless warehouse — auto-pauses when idle; ~$20–50/month for typical query volume</td></tr>
+          <tr><td>Tableau / Looker Studio</td><td>Looker Studio: free; Tableau: $75/user/month</td><td>Use Looker Studio to start — zero cost, native BigQuery connector</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="callout callout--grn">
+      <strong>Total realistic cost to run this stack:</strong> £30–80/month for a typical mid-market e-commerce site. The GA4 export and Ads transfer are free. BigQuery costs are dominated by query volume — partition by <code>event_date</code> and always filter on it to keep scans small. The Databricks Genie layer is the main variable cost; a serverless SQL warehouse that auto-pauses keeps it bounded.
+    </div>
+
+    <h3 class="h3-gap">Who owns what — RACI</h3>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr><th>Task</th><th>Responsible</th><th>Approver</th><th>Consulted</th></tr></thead>
+        <tbody>
+          <tr><td>GA4 BigQuery link setup</td><td>Analytics engineer</td><td>Head of Analytics</td><td>GA4 property admin</td></tr>
+          <tr><td>Google Ads Data Transfer config</td><td>Analytics engineer</td><td>Paid media lead</td><td>Google Ads account manager</td></tr>
+          <tr><td>BigQuery mart tables (SQL)</td><td>Data engineer</td><td>Head of Analytics</td><td>Marketing analyst</td></tr>
+          <tr><td>Databricks workspace + Unity Catalog</td><td>Data engineer</td><td>Head of Data</td><td>IT / Cloud infra</td></tr>
+          <tr><td>Genie Space setup + column descriptions</td><td>Analytics engineer</td><td>Head of Analytics</td><td>Marketing, Finance</td></tr>
+          <tr><td>Dashboard maintenance</td><td>Marketing analyst</td><td>Paid media lead</td><td>Finance (for revenue figures)</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ HERO ═══ -->
+<section id="overview" class="section">
+  <div class="wrap">
+    <div class="eyebrow">
+      <div class="eyebrow-line" style="background:var(--blue)"></div>
+      AI Analytics Stack — Build Guide
+    </div>
+    <h2>Enterprise Digital Intelligence Platform</h2>
+    <p class="lead">A technical architecture guide for a two-module enterprise platform: <strong>Module A — Marketing Performance Intelligence</strong> (GA4 + Google Ads) and <strong>Module B — SEO &amp; AI Crawler Intelligence</strong> (Cloudflare + Search Console). Both modules share a governed BigQuery ODP and optional Databricks Genie AI querying layer.</p>
+    <span class="source">Source: GA4 BigQuery Export docs · Google Ads API docs · Cloudflare Logpush docs · Search Console API docs · Databricks Genie docs — verified Nov 2026. Capabilities marked ⚠️ are plan-dependent and require validation.</span>
+
+    <div class="callout callout--blue" style="margin-bottom:0">
+      <strong>Two modules, one platform.</strong> Module A answers: which campaigns drove revenue, which landing pages convert paid traffic, what is our true ROAS. Module B answers: which pages are crawled by Googlebot and AI bots, which are indexed, where are HTTP errors blocking visibility, which pages have high crawl volume but low organic sessions. Cross-module analysis (e.g. pages with zero Googlebot activity that also have paid spend) is enabled through the shared BigQuery ODP.
+    </div>
+
+    <div class="hero-cards">
+      <div class="hcard hcard--blue">
+        <div class="hcard__label">GA4 Export</div>
+        <div class="hcard__val">Native</div>
+        <div class="hcard__desc">Built-in BigQuery link — no ETL tool needed. Daily + intraday tables.</div>
+      </div>
+      <div class="hcard hcard--cyan">
+        <div class="hcard__label">Google Ads</div>
+        <div class="hcard__val">API</div>
+        <div class="hcard__desc">Separate export via Ads API or BigQuery Data Transfer Service.</div>
+      </div>
+      <div class="hcard hcard--gold">
+        <div class="hcard__label">Cloudflare Logs</div>
+        <div class="hcard__val">ODP</div>
+        <div class="hcard__desc">Raw request logs cleaned and loaded into the unified ODP — the third source GA4 alone cannot see.</div>
+      </div>
+      <div class="hcard hcard--grn">
+        <div class="hcard__label">BigQuery ODP</div>
+        <div class="hcard__val">5 Tables</div>
+        <div class="hcard__desc">Unified mart — GA4, Ads, and Cloudflare as one queryable source of truth.</div>
+      </div>
+      <div class="hcard hcard--purp">
+        <div class="hcard__label">Genie AI</div>
+        <div class="hcard__val">NL→SQL</div>
+        <div class="hcard__desc">Ask plain-English questions. Databricks auto-generates the SQL.</div>
+      </div>
+    </div>
+
+    <!-- Architecture Diagram -->
+    <div class="diagram-wrap">
+      <svg class="arch" viewBox="0 0 1060 290" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Enterprise Digital Intelligence Platform: GA4, Google Ads, Cloudflare and Search Console feed BigQuery ODP, which connects to Databricks Genie and Tableau dashboards">
+        <defs>
+          <marker id="arr" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto">
+            <path d="M1,1 L7,4 L1,7 Z" fill="#4f9cf9"/>
+          </marker>
+          <marker id="arr-grn" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto">
+            <path d="M1,1 L7,4 L1,7 Z" fill="#34d399"/>
+          </marker>
+          <marker id="arr-purp" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto">
+            <path d="M1,1 L7,4 L1,7 Z" fill="#a78bfa"/>
+          </marker>
+        </defs>
+
+        <!-- BG zones: 5 columns now -->
+        <rect x="8"   y="8"   width="190" height="274" rx="10" fill="rgba(79,156,249,.06)"  stroke="rgba(79,156,249,.25)" stroke-width="1"/>
+        <rect x="216" y="8"   width="190" height="274" rx="10" fill="rgba(34,211,238,.06)"  stroke="rgba(34,211,238,.25)" stroke-width="1"/>
+        <rect x="424" y="8"   width="200" height="274" rx="10" fill="rgba(52,211,153,.06)"  stroke="rgba(52,211,153,.25)" stroke-width="1"/>
+        <rect x="640" y="8"   width="196" height="274" rx="10" fill="rgba(167,139,250,.06)" stroke="rgba(167,139,250,.25)" stroke-width="1"/>
+        <rect x="850" y="8"   width="196" height="274" rx="10" fill="rgba(167,139,250,.04)" stroke="rgba(167,139,250,.20)" stroke-width="1"/>
+
+        <!-- Zone labels -->
+        <text x="103" y="27"  text-anchor="middle" font-family="'Space Grotesk',sans-serif" font-size="8.5" fill="rgba(79,156,249,.7)"  letter-spacing="2">SOURCES</text>
+        <text x="311" y="27"  text-anchor="middle" font-family="'Space Grotesk',sans-serif" font-size="8.5" fill="rgba(34,211,238,.7)"  letter-spacing="2">INGESTION</text>
+        <text x="524" y="27"  text-anchor="middle" font-family="'Space Grotesk',sans-serif" font-size="8.5" fill="rgba(52,211,153,.7)"   letter-spacing="2">ODP — BIGQUERY</text>
+        <text x="738" y="27"  text-anchor="middle" font-family="'Space Grotesk',sans-serif" font-size="8.5" fill="rgba(167,139,250,.7)"  letter-spacing="2">GENIE AI</text>
+        <text x="948" y="27"  text-anchor="middle" font-family="'Space Grotesk',sans-serif" font-size="8.5" fill="rgba(167,139,250,.6)"  letter-spacing="2">DASHBOARD</text>
+
+        <!-- Module A label -->
+        <text x="12" y="52" font-family="'Space Grotesk',sans-serif" font-size="7.5" fill="rgba(79,156,249,.5)" letter-spacing="1">MODULE A</text>
+        <!-- SOURCE nodes -->
+        <rect x="14"  y="58"  width="168" height="46" rx="7" fill="rgba(79,156,249,.12)" stroke="rgba(79,156,249,.5)" stroke-width="1.5"/>
+        <text x="98" y="76"   text-anchor="middle" font-family="'Space Grotesk',sans-serif" font-size="11.5" font-weight="600" fill="#e2eaf8">Google Analytics 4</text>
+        <text x="98" y="92"   text-anchor="middle" font-family="'JetBrains Mono',monospace" font-size="8.5" fill="rgba(79,156,249,.8)">events_* table</text>
+
+        <rect x="14"  y="116" width="168" height="46" rx="7" fill="rgba(79,156,249,.12)" stroke="rgba(79,156,249,.5)" stroke-width="1.5"/>
+        <text x="98" y="134"  text-anchor="middle" font-family="'Space Grotesk',sans-serif" font-size="11.5" font-weight="600" fill="#e2eaf8">Google Ads</text>
+        <text x="98" y="150"  text-anchor="middle" font-family="'JetBrains Mono',monospace" font-size="8.5" fill="rgba(79,156,249,.8)">campaign reporting</text>
+
+        <!-- Module B label -->
+        <text x="12" y="178" font-family="'Space Grotesk',sans-serif" font-size="7.5" fill="rgba(251,191,36,.55)" letter-spacing="1">MODULE B</text>
+        <rect x="14"  y="184" width="168" height="46" rx="7" fill="rgba(251,191,36,.10)" stroke="rgba(251,191,36,.55)" stroke-width="1.5"/>
+        <text x="98" y="202"  text-anchor="middle" font-family="'Space Grotesk',sans-serif" font-size="11.5" font-weight="600" fill="#e2eaf8">Cloudflare Logs</text>
+        <text x="98" y="218"  text-anchor="middle" font-family="'JetBrains Mono',monospace" font-size="8.5" fill="rgba(251,191,36,.8)">HTTP requests · bots</text>
+
+        <rect x="14"  y="240" width="168" height="36" rx="7" fill="rgba(52,211,153,.10)" stroke="rgba(52,211,153,.45)" stroke-width="1.5"/>
+        <text x="98" y="256"  text-anchor="middle" font-family="'Space Grotesk',sans-serif" font-size="11.5" font-weight="600" fill="#e2eaf8">Search Console</text>
+        <text x="98" y="270"  text-anchor="middle" font-family="'JetBrains Mono',monospace" font-size="8.5" fill="rgba(52,211,153,.8)">indexing · organic</text>
+
+        <!-- INGESTION nodes -->
+        <rect x="224" y="58"  width="174" height="46" rx="7" fill="rgba(34,211,238,.12)" stroke="rgba(34,211,238,.5)" stroke-width="1.5"/>
+        <text x="311" y="76"  text-anchor="middle" font-family="'Space Grotesk',sans-serif" font-size="11.5" font-weight="600" fill="#e2eaf8">BQ Native Export</text>
+        <text x="311" y="92"  text-anchor="middle" font-family="'JetBrains Mono',monospace" font-size="8.5" fill="rgba(34,211,238,.8)">Admin → BQ Links</text>
+
+        <rect x="224" y="116" width="174" height="46" rx="7" fill="rgba(34,211,238,.12)" stroke="rgba(34,211,238,.5)" stroke-width="1.5"/>
+        <text x="311" y="134" text-anchor="middle" font-family="'Space Grotesk',sans-serif" font-size="11.5" font-weight="600" fill="#e2eaf8">BQ Data Transfer</text>
+        <text x="311" y="150" text-anchor="middle" font-family="'JetBrains Mono',monospace" font-size="8.5" fill="rgba(34,211,238,.8)">or Ads API v18+</text>
+
+        <rect x="224" y="184" width="174" height="46" rx="7" fill="rgba(251,191,36,.10)" stroke="rgba(251,191,36,.5)" stroke-width="1.5"/>
+        <text x="311" y="202" text-anchor="middle" font-family="'Space Grotesk',sans-serif" font-size="11.5" font-weight="600" fill="#e2eaf8">Logpush → GCS</text>
+        <text x="311" y="218" text-anchor="middle" font-family="'JetBrains Mono',monospace" font-size="8.5" fill="rgba(251,191,36,.8)">clean → BQ load ⚠️ plan</text>
+
+        <rect x="224" y="240" width="174" height="36" rx="7" fill="rgba(52,211,153,.10)" stroke="rgba(52,211,153,.45)" stroke-width="1.5"/>
+        <text x="311" y="256" text-anchor="middle" font-family="'Space Grotesk',sans-serif" font-size="11.5" font-weight="600" fill="#e2eaf8">Search Analytics API</text>
+        <text x="311" y="270" text-anchor="middle" font-family="'JetBrains Mono',monospace" font-size="8.5" fill="rgba(52,211,153,.8)">URL Inspection API</text>
+
+        <!-- ODP / BQ node -->
+        <rect x="434" y="50"  width="176" height="186" rx="8" fill="rgba(52,211,153,.10)" stroke="rgba(52,211,153,.5)" stroke-width="1.5"/>
+        <text x="522" y="76"  text-anchor="middle" font-family="'Space Grotesk',sans-serif" font-size="10" font-weight="700" fill="rgba(52,211,153,.7)" letter-spacing="1">RAW → CURATED</text>
+        <text x="522" y="96"  text-anchor="middle" font-family="'JetBrains Mono',monospace" font-size="8.5" fill="rgba(52,211,153,.8)">fct_ga4_sessions</text>
+        <text x="522" y="112" text-anchor="middle" font-family="'JetBrains Mono',monospace" font-size="8.5" fill="rgba(52,211,153,.8)">fct_campaign_daily</text>
+        <text x="522" y="128" text-anchor="middle" font-family="'JetBrains Mono',monospace" font-size="8.5" fill="rgba(52,211,153,.8)">fct_cf_requests</text>
+        <text x="522" y="144" text-anchor="middle" font-family="'JetBrains Mono',monospace" font-size="8.5" fill="rgba(52,211,153,.8)">fct_crawler_daily</text>
+        <text x="522" y="160" text-anchor="middle" font-family="'JetBrains Mono',monospace" font-size="8.5" fill="rgba(52,211,153,.8)">fct_search_console</text>
+        <text x="522" y="176" text-anchor="middle" font-family="'JetBrains Mono',monospace" font-size="8.5" fill="rgba(52,211,153,.8)">fct_seo_page_health</text>
+        <text x="522" y="194" text-anchor="middle" font-family="'JetBrains Mono',monospace" font-size="8.5" fill="rgba(52,211,153,.8)">fct_attribution</text>
+        <text x="522" y="212" text-anchor="middle" font-family="'JetBrains Mono',monospace" font-size="8.5" fill="rgba(52,211,153,.8)">dim_page · dim_crawler</text>
+
+        <!-- Genie node (Phase 4 — optional) -->
+        <rect x="650" y="58"  width="176" height="46" rx="7" fill="rgba(167,139,250,.12)" stroke="rgba(167,139,250,.5)" stroke-width="1.5"/>
+        <text x="738" y="75"  text-anchor="middle" font-family="'Space Grotesk',sans-serif" font-size="11.5" font-weight="600" fill="#e2eaf8">Databricks Genie</text>
+        <text x="738" y="91"  text-anchor="middle" font-family="'JetBrains Mono',monospace" font-size="8.5" fill="rgba(167,139,250,.7)">Phase 4 — optional</text>
+
+        <!-- Dashboard node -->
+        <rect x="860" y="58"  width="176" height="46" rx="7" fill="rgba(167,139,250,.12)" stroke="rgba(167,139,250,.5)" stroke-width="1.5"/>
+        <text x="948" y="75"  text-anchor="middle" font-family="'Space Grotesk',sans-serif" font-size="11.5" font-weight="600" fill="#e2eaf8">Tableau</text>
+        <text x="948" y="91"  text-anchor="middle" font-family="'JetBrains Mono',monospace" font-size="8.5" fill="rgba(167,139,250,.8)">6 dashboard specs</text>
+
+        <rect x="860" y="118" width="176" height="46" rx="7" fill="rgba(167,139,250,.08)" stroke="rgba(167,139,250,.35)" stroke-width="1.5"/>
+        <text x="948" y="135" text-anchor="middle" font-family="'Space Grotesk',sans-serif" font-size="11.5" font-weight="600" fill="rgba(226,234,248,.7)">Looker Studio</text>
+        <text x="948" y="151" text-anchor="middle" font-family="'JetBrains Mono',monospace" font-size="8.5" fill="rgba(167,139,250,.5)">free — start here</text>
+
+        <!-- Arrows: Sources → Ingestion -->
+        <path d="M182,81  H224"  stroke="#4f9cf9" stroke-width="1.5" fill="none" marker-end="url(#arr)"/>
+        <path d="M182,139 H224"  stroke="#4f9cf9" stroke-width="1.5" fill="none" marker-end="url(#arr)"/>
+        <path d="M182,207 H224"  stroke="#fbbf24" stroke-width="1.5" fill="none" marker-end="url(#arr)"/>
+        <path d="M182,258 H224"  stroke="#34d399" stroke-width="1.5" fill="none" marker-end="url(#arr)"/>
+
+        <!-- Arrows: Ingestion → ODP -->
+        <path d="M398,81  H434"  stroke="#22d3ee" stroke-width="1.5" fill="none" marker-end="url(#arr)"/>
+        <path d="M398,139 H416 V120 H434" stroke="#22d3ee" stroke-width="1.5" fill="none" marker-end="url(#arr)"/>
+        <path d="M398,207 H416 V165 H434" stroke="#fbbf24" stroke-width="1.5" fill="none" marker-end="url(#arr)"/>
+        <path d="M398,258 H416 V195 H434" stroke="#34d399" stroke-width="1.5" fill="none" marker-end="url(#arr)"/>
+
+        <!-- Arrows: ODP → Genie + Dashboard -->
+        <path d="M610,100 H650"  stroke="#34d399" stroke-width="1.5" fill="none" marker-end="url(#arr-purp)"/>
+        <path d="M610,140 H820 V81 H860" stroke="#34d399" stroke-width="1.5" fill="none" marker-end="url(#arr-purp)"/>
+
+        <!-- Genie → Dashboard -->
+        <path d="M826,81 H860"   stroke="#a78bfa" stroke-width="1.5" fill="none" marker-end="url(#arr-purp)"/>
+
+        <!-- ODP also feeds Looker -->
+        <path d="M610,160 H820 V141 H860" stroke="#34d399" stroke-width="1.0" stroke-dasharray="4,3" fill="none" marker-end="url(#arr-purp)"/>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ GA4 SETUP ═══ -->
+<section id="ga4-setup" class="section">
+  <div class="wrap">
+    <div class="eyebrow"><div class="eyebrow-line" style="background:var(--blue)"></div>01 — GA4 BigQuery Export</div>
+    <h2>GA4 → BigQuery: Exact Setup Steps</h2>
+    <p class="lead">GA4 has a native BigQuery integration that requires zero ETL tooling. It exports event-level data daily and optionally in real-time (intraday tables).</p>
+
+    <div class="callout callout--blue">
+      <strong>What you need:</strong> A Google Analytics 4 property (Editor role or above), a GCP project with BigQuery API enabled, and billing activated on that GCP project (export itself is free; BigQuery storage and query costs apply).
+    </div>
+
+    <h3>Step-by-step configuration</h3>
+    <div class="steps">
+      <div class="step"><div class="step__num">1</div><div class="step__body"><strong>Open GA4 Admin</strong> → go to <em>Admin → Product links → BigQuery links → Link</em></div></div>
+      <div class="step"><div class="step__num">2</div><div class="step__body"><strong>Choose GCP project</strong> — select the project where BigQuery will receive the data. Grant the GA4 service account <code>BigQuery Data Editor</code> and <code>BigQuery Job User</code> roles.</div></div>
+      <div class="step"><div class="step__num">3</div><div class="step__body"><strong>Select data streams</strong> — choose which web or app streams to export. Each stream exports to the same dataset.</div></div>
+      <div class="step"><div class="step__num">4</div><div class="step__body"><strong>Choose export frequency</strong> — <em>Daily</em> (table per day, available ~24h after midnight) and/or <em>Streaming</em> (intraday table, updated throughout the day, requires GA4 360 or standard with limits).</div></div>
+      <div class="step"><div class="step__num">5</div><div class="step__body"><strong>Select region</strong> — match your BigQuery dataset region to your data residency requirements. Cannot be changed after creation.</div></div>
+      <div class="step"><div class="step__num">6</div><div class="step__body"><strong>Verify tables</strong> in BigQuery → dataset named <code>analytics_[PROPERTY_ID]</code> → tables <code>events_YYYYMMDD</code> and <code>events_intraday_YYYYMMDD</code>.</div></div>
+    </div>
+
+    <div class="callout callout--grn">
+      <strong>Table naming convention:</strong> <code>analytics_123456789.events_20261117</code> for daily tables. <code>analytics_123456789.events_intraday_20261117</code> for intraday. Data goes back up to 13 months (60 days on free GA4, unlimited on GA4 360).
+    </div>
+  </div>
+</section>
+
+<!-- ═══ GA4 SCHEMA ═══ -->
+<section id="ga4-schema" class="section">
+  <div class="wrap">
+    <div class="eyebrow"><div class="eyebrow-line" style="background:var(--blue)"></div>02 — GA4 BigQuery Schema</div>
+    <h2>GA4 Event Table — All Fields & Dimensions</h2>
+    <p class="lead">Every GA4 event lands in BigQuery as a flat row with nested RECORD fields. Below is the complete schema with the SQL accessor path and data type for each field.</p>
+
+    <h3>Top-level event fields</h3>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr><th>Field / Path</th><th>Type</th><th>Category</th><th>Description</th></tr></thead>
+        <tbody>
+          <tr><td>event_date</td><td><span class="tag tag--gold">STRING</span></td><td>Event</td><td>Date the event was logged — YYYYMMDD format in the property timezone</td></tr>
+          <tr><td>event_timestamp</td><td><span class="tag tag--gold">INTEGER</span></td><td>Event</td><td>Microseconds since Unix epoch when the event was logged on the client</td></tr>
+          <tr><td>event_name</td><td><span class="tag tag--gold">STRING</span></td><td>Event</td><td>Name of the event: page_view, session_start, purchase, scroll, etc.</td></tr>
+          <tr><td>event_value_in_usd</td><td><span class="tag tag--blue">FLOAT</span></td><td>Event</td><td>Currency-converted value of the event's <code>value</code> param in USD</td></tr>
+          <tr><td>event_bundle_sequence_id</td><td><span class="tag tag--blue">INTEGER</span></td><td>Event</td><td>Sequential ID of the bundle in which the event was uploaded</td></tr>
+          <tr><td>event_server_timestamp_offset</td><td><span class="tag tag--blue">INTEGER</span></td><td>Event</td><td>Timestamp offset between collection time and upload time in microseconds</td></tr>
+          <tr><td>user_id</td><td><span class="tag tag--gold">STRING</span></td><td>User</td><td>User ID set via <code>gtag('set', {user_id: '…'})</code> — your internal identifier</td></tr>
+          <tr><td>user_pseudo_id</td><td><span class="tag tag--gold">STRING</span></td><td>User</td><td>Pseudonymous identifier from the GA4 cookie — anonymous user key</td></tr>
+          <tr><td>user_first_touch_timestamp</td><td><span class="tag tag--blue">INTEGER</span></td><td>User</td><td>Microseconds since epoch when the user first opened the app or visited the site</td></tr>
+          <tr><td>stream_id</td><td><span class="tag tag--gold">STRING</span></td><td>Stream</td><td>Numeric ID of the data stream that produced the event</td></tr>
+          <tr><td>platform</td><td><span class="tag tag--gold">STRING</span></td><td>Stream</td><td>WEB, IOS, or ANDROID</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3 class="h3-gap">event_params (REPEATED RECORD)</h3>
+    <p>Each event carries a repeated <code>event_params</code> array. Use <code>UNNEST(event_params)</code> in BigQuery SQL to flatten these.</p>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr><th>param.key</th><th>Value accessor</th><th>Category</th><th>Description</th></tr></thead>
+        <tbody>
+          <tr><td>page_location</td><td>param.value.string_value</td><td><span class="tag tag--blue">Page</span></td><td>Full URL of the page</td></tr>
+          <tr><td>page_title</td><td>param.value.string_value</td><td><span class="tag tag--blue">Page</span></td><td>Document title of the page</td></tr>
+          <tr><td>page_referrer</td><td>param.value.string_value</td><td><span class="tag tag--blue">Page</span></td><td>Referring URL for this page view</td></tr>
+          <tr><td>session_id</td><td>param.value.int_value</td><td><span class="tag tag--cyan">Session</span></td><td>Session identifier — combine with user_pseudo_id to get unique sessions</td></tr>
+          <tr><td>session_number</td><td>param.value.int_value</td><td><span class="tag tag--cyan">Session</span></td><td>Session sequence number for this user (1 = first session)</td></tr>
+          <tr><td>engaged_session_event</td><td>param.value.int_value</td><td><span class="tag tag--cyan">Session</span></td><td>1 if this event occurred in an engaged session (10s+ or 2+ screens)</td></tr>
+          <tr><td>engagement_time_msec</td><td>param.value.int_value</td><td><span class="tag tag--cyan">Session</span></td><td>Milliseconds the user engaged since the previous event</td></tr>
+          <tr><td>source</td><td>param.value.string_value</td><td><span class="tag tag--grn">Traffic</span></td><td>Traffic source: google, direct, newsletter, etc.</td></tr>
+          <tr><td>medium</td><td>param.value.string_value</td><td><span class="tag tag--grn">Traffic</span></td><td>Traffic medium: organic, cpc, email, referral, etc.</td></tr>
+          <tr><td>campaign</td><td>param.value.string_value</td><td><span class="tag tag--grn">Traffic</span></td><td>UTM campaign name</td></tr>
+          <tr><td>gclid</td><td>param.value.string_value</td><td><span class="tag tag--grn">Traffic</span></td><td>Google Click ID — the join key to Google Ads data</td></tr>
+          <tr><td>value</td><td>param.value.float_value</td><td><span class="tag tag--gold">Commerce</span></td><td>Monetary value associated with the event (purchase, add_to_cart, etc.)</td></tr>
+          <tr><td>currency</td><td>param.value.string_value</td><td><span class="tag tag--gold">Commerce</span></td><td>ISO 4217 currency code (GBP, USD, EUR)</td></tr>
+          <tr><td>transaction_id</td><td>param.value.string_value</td><td><span class="tag tag--gold">Commerce</span></td><td>Unique order ID for purchase events</td></tr>
+          <tr><td>percent_scrolled</td><td>param.value.int_value</td><td><span class="tag tag--purp">Engagement</span></td><td>Percentage scrolled when a scroll event fires (90% threshold by default)</td></tr>
+          <tr><td>link_url</td><td>param.value.string_value</td><td><span class="tag tag--purp">Engagement</span></td><td>URL of a clicked outbound link</td></tr>
+          <tr><td>search_term</td><td>param.value.string_value</td><td><span class="tag tag--purp">Engagement</span></td><td>On-site search term from site_search events</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3 class="h3-gap">device, geo, traffic_source (nested RECORDs)</h3>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr><th>Field Path</th><th>Type</th><th>Category</th><th>Description</th></tr></thead>
+        <tbody>
+          <tr><td>device.category</td><td><span class="tag tag--gold">STRING</span></td><td><span class="tag tag--blue">Device</span></td><td>desktop, mobile, or tablet</td></tr>
+          <tr><td>device.operating_system</td><td><span class="tag tag--gold">STRING</span></td><td><span class="tag tag--blue">Device</span></td><td>Windows, Macintosh, Android, iOS, Linux, Chrome OS</td></tr>
+          <tr><td>device.operating_system_version</td><td><span class="tag tag--gold">STRING</span></td><td><span class="tag tag--blue">Device</span></td><td>OS version string</td></tr>
+          <tr><td>device.web_info.browser</td><td><span class="tag tag--gold">STRING</span></td><td><span class="tag tag--blue">Device</span></td><td>Chrome, Safari, Firefox, Edge, etc.</td></tr>
+          <tr><td>device.web_info.browser_version</td><td><span class="tag tag--gold">STRING</span></td><td><span class="tag tag--blue">Device</span></td><td>Browser version string</td></tr>
+          <tr><td>device.web_info.hostname</td><td><span class="tag tag--gold">STRING</span></td><td><span class="tag tag--blue">Device</span></td><td>Hostname of the page (f1racing.win)</td></tr>
+          <tr><td>device.language</td><td><span class="tag tag--gold">STRING</span></td><td><span class="tag tag--blue">Device</span></td><td>Browser language setting (en-gb, en-us, fr, etc.)</td></tr>
+          <tr><td>geo.country</td><td><span class="tag tag--gold">STRING</span></td><td><span class="tag tag--cyan">Geo</span></td><td>Country from IP geolocation</td></tr>
+          <tr><td>geo.region</td><td><span class="tag tag--gold">STRING</span></td><td><span class="tag tag--cyan">Geo</span></td><td>Sub-national region (state, county, etc.)</td></tr>
+          <tr><td>geo.city</td><td><span class="tag tag--gold">STRING</span></td><td><span class="tag tag--cyan">Geo</span></td><td>City from IP geolocation</td></tr>
+          <tr><td>geo.metro</td><td><span class="tag tag--gold">STRING</span></td><td><span class="tag tag--cyan">Geo</span></td><td>Metro area code (US only)</td></tr>
+          <tr><td>traffic_source.name</td><td><span class="tag tag--gold">STRING</span></td><td><span class="tag tag--grn">Attribution</span></td><td>Campaign name that first acquired the user (first-touch)</td></tr>
+          <tr><td>traffic_source.medium</td><td><span class="tag tag--gold">STRING</span></td><td><span class="tag tag--grn">Attribution</span></td><td>Medium that first acquired the user</td></tr>
+          <tr><td>traffic_source.source</td><td><span class="tag tag--gold">STRING</span></td><td><span class="tag tag--grn">Attribution</span></td><td>Source that first acquired the user</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3 class="h3-gap">ecommerce + items (purchase events)</h3>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr><th>Field Path</th><th>Type</th><th>Description</th></tr></thead>
+        <tbody>
+          <tr><td>ecommerce.transaction_id</td><td><span class="tag tag--gold">STRING</span></td><td>Unique order ID</td></tr>
+          <tr><td>ecommerce.purchase_revenue_in_usd</td><td><span class="tag tag--blue">FLOAT</span></td><td>Total revenue in USD after discounts, before tax and shipping</td></tr>
+          <tr><td>ecommerce.purchase_revenue</td><td><span class="tag tag--blue">FLOAT</span></td><td>Revenue in original currency</td></tr>
+          <tr><td>ecommerce.shipping_value_in_usd</td><td><span class="tag tag--blue">FLOAT</span></td><td>Shipping cost in USD</td></tr>
+          <tr><td>ecommerce.tax_value_in_usd</td><td><span class="tag tag--blue">FLOAT</span></td><td>Tax amount in USD</td></tr>
+          <tr><td>ecommerce.unique_items</td><td><span class="tag tag--blue">INTEGER</span></td><td>Number of distinct items in the transaction</td></tr>
+          <tr><td>items[].item_id</td><td><span class="tag tag--gold">STRING</span></td><td>SKU or product ID</td></tr>
+          <tr><td>items[].item_name</td><td><span class="tag tag--gold">STRING</span></td><td>Product name</td></tr>
+          <tr><td>items[].item_brand</td><td><span class="tag tag--gold">STRING</span></td><td>Brand name</td></tr>
+          <tr><td>items[].item_category</td><td><span class="tag tag--gold">STRING</span></td><td>Primary product category</td></tr>
+          <tr><td>items[].item_category2–5</td><td><span class="tag tag--gold">STRING</span></td><td>Additional category levels (up to 5)</td></tr>
+          <tr><td>items[].price_in_usd</td><td><span class="tag tag--blue">FLOAT</span></td><td>Unit price in USD</td></tr>
+          <tr><td>items[].quantity</td><td><span class="tag tag--blue">INTEGER</span></td><td>Quantity purchased</td></tr>
+          <tr><td>items[].coupon</td><td><span class="tag tag--gold">STRING</span></td><td>Coupon code applied to this item</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ GOOGLE ADS ═══ -->
+<section id="gads-setup" class="section">
+  <div class="wrap">
+    <div class="eyebrow"><div class="eyebrow-line" style="background:var(--cyan)"></div>03 — Google Ads → BigQuery</div>
+    <h2>Google Ads Export — Setup Options & Full Schema</h2>
+    <p class="lead">Connecting GA4 to Google Ads does NOT export Ads data to BigQuery. You need a separate export. Two supported methods:</p>
+
+    <div class="two-col">
+      <div class="hcard hcard--cyan" style="border-radius:var(--r-lg);padding:20px 18px">
+        <div class="hcard__label">Option A — Recommended</div>
+        <div class="hcard__val" style="font-size:16px;margin-bottom:8px">BigQuery Data Transfer Service</div>
+        <div class="hcard__desc" style="font-size:12.5px;line-height:1.6">Managed by Google. Automatic daily sync. No code required. Supports Campaign, Ad Group, Keyword, Ad, Geo and more. Enable in BigQuery console → Data transfers → Google Ads.</div>
+      </div>
+      <div class="hcard hcard--blue" style="border-radius:var(--r-lg);padding:20px 18px">
+        <div class="hcard__label">Option B</div>
+        <div class="hcard__val" style="font-size:16px;margin-bottom:8px">Google Ads API (v17)</div>
+        <div class="hcard__desc" style="font-size:12.5px;line-height:1.6">Full control over fields and schedule. Requires developer token and OAuth. Use Google Ads Query Language (GAQL). Best when you need non-standard reports or custom attribution.</div>
+      </div>
+    </div>
+
+    <div class="callout callout--cyan">
+      <strong>BigQuery Data Transfer setup:</strong> BigQuery console → Data transfers → Schedule transfer → Source: Google Ads → Enter Customer ID → Choose dataset → Set schedule (daily recommended) → Service account needs <code>Viewer</code> access on the Ads account.
+    </div>
+
+    <h3>Google Ads — All Dimensions & Metrics</h3>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr><th>Field Name (GAQL)</th><th>Type</th><th>Category</th><th>Description</th></tr></thead>
+        <tbody>
+          <tr><td>campaign.id</td><td><span class="tag tag--blue">INTEGER</span></td><td><span class="tag tag--blue">Campaign</span></td><td>Unique campaign ID</td></tr>
+          <tr><td>campaign.name</td><td><span class="tag tag--gold">STRING</span></td><td><span class="tag tag--blue">Campaign</span></td><td>Campaign name as set in Google Ads UI</td></tr>
+          <tr><td>campaign.status</td><td><span class="tag tag--gold">ENUM</span></td><td><span class="tag tag--blue">Campaign</span></td><td>ENABLED, PAUSED, REMOVED</td></tr>
+          <tr><td>campaign.advertising_channel_type</td><td><span class="tag tag--gold">ENUM</span></td><td><span class="tag tag--blue">Campaign</span></td><td>SEARCH, DISPLAY, SHOPPING, VIDEO, PERFORMANCE_MAX, DEMAND_GEN</td></tr>
+          <tr><td>campaign.bidding_strategy_type</td><td><span class="tag tag--gold">ENUM</span></td><td><span class="tag tag--blue">Campaign</span></td><td>TARGET_CPA, TARGET_ROAS, MAXIMIZE_CONVERSIONS, MANUAL_CPC, etc.</td></tr>
+          <tr><td>campaign.budget_amount_micros</td><td><span class="tag tag--blue">INTEGER</span></td><td><span class="tag tag--blue">Campaign</span></td><td>Daily budget in micros (÷ 1,000,000 = currency amount)</td></tr>
+          <tr><td>ad_group.id</td><td><span class="tag tag--blue">INTEGER</span></td><td><span class="tag tag--cyan">Ad Group</span></td><td>Unique ad group ID</td></tr>
+          <tr><td>ad_group.name</td><td><span class="tag tag--gold">STRING</span></td><td><span class="tag tag--cyan">Ad Group</span></td><td>Ad group name</td></tr>
+          <tr><td>ad_group.status</td><td><span class="tag tag--gold">ENUM</span></td><td><span class="tag tag--cyan">Ad Group</span></td><td>ENABLED, PAUSED, REMOVED</td></tr>
+          <tr><td>ad_group.type</td><td><span class="tag tag--gold">ENUM</span></td><td><span class="tag tag--cyan">Ad Group</span></td><td>SEARCH_STANDARD, DISPLAY_STANDARD, SHOPPING_PRODUCT_ADS, etc.</td></tr>
+          <tr><td>ad_group_criterion.keyword.text</td><td><span class="tag tag--gold">STRING</span></td><td><span class="tag tag--grn">Keyword</span></td><td>Keyword text</td></tr>
+          <tr><td>ad_group_criterion.keyword.match_type</td><td><span class="tag tag--gold">ENUM</span></td><td><span class="tag tag--grn">Keyword</span></td><td>BROAD, PHRASE, EXACT</td></tr>
+          <tr><td>ad_group_criterion.quality_info.quality_score</td><td><span class="tag tag--blue">INTEGER</span></td><td><span class="tag tag--grn">Keyword</span></td><td>Quality Score 1–10</td></tr>
+          <tr><td>segments.date</td><td><span class="tag tag--gold">DATE</span></td><td><span class="tag tag--purp">Segment</span></td><td>Report date — primary time dimension</td></tr>
+          <tr><td>segments.device</td><td><span class="tag tag--gold">ENUM</span></td><td><span class="tag tag--purp">Segment</span></td><td>DESKTOP, MOBILE, TABLET, OTHER</td></tr>
+          <tr><td>segments.ad_network_type</td><td><span class="tag tag--gold">ENUM</span></td><td><span class="tag tag--purp">Segment</span></td><td>SEARCH, DISPLAY, YOUTUBE_SEARCH, YOUTUBE_WATCH, CONTENT, MIXED</td></tr>
+          <tr><td>segments.hour</td><td><span class="tag tag--blue">INTEGER</span></td><td><span class="tag tag--purp">Segment</span></td><td>Hour of day 0–23</td></tr>
+          <tr><td>metrics.impressions</td><td><span class="tag tag--blue">INTEGER</span></td><td><span class="tag tag--gold">Metric</span></td><td>Total ad impressions</td></tr>
+          <tr><td>metrics.clicks</td><td><span class="tag tag--blue">INTEGER</span></td><td><span class="tag tag--gold">Metric</span></td><td>Total ad clicks</td></tr>
+          <tr><td>metrics.cost_micros</td><td><span class="tag tag--blue">INTEGER</span></td><td><span class="tag tag--gold">Metric</span></td><td>Spend in micros — divide by 1,000,000 for actual cost in account currency</td></tr>
+          <tr><td>metrics.ctr</td><td><span class="tag tag--blue">FLOAT</span></td><td><span class="tag tag--gold">Metric</span></td><td>Click-through rate = clicks / impressions</td></tr>
+          <tr><td>metrics.average_cpc</td><td><span class="tag tag--blue">FLOAT</span></td><td><span class="tag tag--gold">Metric</span></td><td>Average cost per click in micros — divide by 1,000,000</td></tr>
+          <tr><td>metrics.average_cpm</td><td><span class="tag tag--blue">FLOAT</span></td><td><span class="tag tag--gold">Metric</span></td><td>Average cost per 1,000 impressions in micros</td></tr>
+          <tr><td>metrics.conversions</td><td><span class="tag tag--blue">FLOAT</span></td><td><span class="tag tag--gold">Metric</span></td><td>Conversions attributed to this ad (last-click by default)</td></tr>
+          <tr><td>metrics.conversions_value</td><td><span class="tag tag--blue">FLOAT</span></td><td><span class="tag tag--gold">Metric</span></td><td>Total value of conversions (revenue)</td></tr>
+          <tr><td>metrics.all_conversions</td><td><span class="tag tag--blue">FLOAT</span></td><td><span class="tag tag--gold">Metric</span></td><td>Conversions including view-through and cross-device</td></tr>
+          <tr><td>metrics.view_through_conversions</td><td><span class="tag tag--blue">INTEGER</span></td><td><span class="tag tag--gold">Metric</span></td><td>Conversions where ad was seen but not clicked</td></tr>
+          <tr><td>metrics.search_impression_share</td><td><span class="tag tag--blue">FLOAT</span></td><td><span class="tag tag--gold">Metric</span></td><td>Impressions / eligible impressions on Search — competitive share metric</td></tr>
+          <tr><td>metrics.search_top_impression_share</td><td><span class="tag tag--blue">FLOAT</span></td><td><span class="tag tag--gold">Metric</span></td><td>Share of impressions shown at the top of results page</td></tr>
+          <tr><td>metrics.cost_per_conversion</td><td><span class="tag tag--blue">FLOAT</span></td><td><span class="tag tag--gold">Metric</span></td><td>Spend ÷ conversions in micros</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ CLOUDFLARE ═══ -->
+<section id="cf-setup" class="section">
+  <div class="wrap">
+    <div class="eyebrow"><div class="eyebrow-line" style="background:var(--gold)"></div>04 — Cloudflare Logs → ODP</div>
+    <h2>Cloudflare Data — Why It's the Third Source and How to Load It</h2>
+    <p class="lead">GA4 fires JavaScript — it misses bots, crawlers, cached CDN hits, server errors, and any user with JS disabled. Cloudflare sees <strong>every HTTP request</strong> before GA4 knows it exists. Loading cleaned Cloudflare logs into the ODP gives you the full picture GA4 alone cannot provide.</p>
+
+    <div class="callout callout--gold">
+      <strong>What Cloudflare sees that GA4 misses:</strong> Bot traffic, Googlebot crawls, CDN cache hits (HIT vs MISS ratio), 4xx/5xx error rates per URL, true bandwidth consumed per page, Worker CPU time, and visitors who blocked JavaScript tracking entirely. These signals are critical for performance, SEO health, and infrastructure cost attribution.
+    </div>
+
+    <h3>What Cloudflare data tells you that GA4 cannot</h3>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr><th>Question</th><th>GA4 answer</th><th>Cloudflare answer</th></tr></thead>
+        <tbody>
+          <tr><td>How much of my traffic is bots?</td><td>Not visible — GA4 filters bots automatically</td><td>Bot score per request; can segment real users vs crawlers vs scrapers</td></tr>
+          <tr><td>Is Googlebot crawling my new pages?</td><td>Not visible</td><td>user_agent LIKE '%Googlebot%' — exact crawl frequency and status codes</td></tr>
+          <tr><td>What's my CDN cache hit rate?</td><td>Not visible</td><td>cache_status IN ('HIT','MISS','EXPIRED') — directly in log fields</td></tr>
+          <tr><td>Which pages throw 500 errors?</td><td>Partial — only if the page loads enough to fire GA4</td><td>edge_response_status = 500 — exact URL, timestamp, ray ID</td></tr>
+          <tr><td>How much bandwidth does each page consume?</td><td>Not visible</td><td>edge_response_bytes per request → SUM by URL</td></tr>
+          <tr><td>Are my Cloudflare Workers within CPU limits?</td><td>Not visible</td><td>worker_cpu_time per invocation — flag anomalies before billing hits</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3 class="h3-gap">Setup — Cloudflare Logpush to BigQuery</h3>
+    <div class="steps">
+      <div class="step"><div class="step__num">1</div><div class="step__body"><strong>Enable Cloudflare Logs</strong> — requires a Pro, Business, or Enterprise plan. Go to Cloudflare Dashboard → your domain → Analytics & Logs → Logpush → Create a job.</div></div>
+      <div class="step"><div class="step__num">2</div><div class="step__body"><strong>Choose destination: Google Cloud Storage</strong> (then load to BQ) <em>or</em> use the native BigQuery Logpush destination if available on your plan. For most plans: GCS bucket → BigQuery scheduled load job every hour.</div></div>
+      <div class="step"><div class="step__num">3</div><div class="step__body"><strong>Select dataset: HTTP Requests</strong> — this is the main log dataset. Also enable <em>Firewall Events</em> if you want bot/WAF signal.</div></div>
+      <div class="step"><div class="step__num">4</div><div class="step__body"><strong>Select fields</strong> (see table below — choose all fields in the schema table). Logs land in GCS as gzip-compressed NDJSON, one file per 30-second interval.</div></div>
+      <div class="step"><div class="step__num">5</div><div class="step__body"><strong>Clean before loading</strong> — filter out health-check paths (<code>/healthz</code>, <code>/favicon.ico</code>), deduplicate on <code>ray_id</code>, cast <code>timestamp</code> from Unix epoch to <code>TIMESTAMP</code>, and convert <code>edge_response_bytes</code> to INTEGER. Store the cleaned table as <code>odp.fct_cf_requests</code>.</div></div>
+      <div class="step"><div class="step__num">6</div><div class="step__body"><strong>Partition by date</strong> using <code>DATE(timestamp)</code> so queries can filter to a date range without scanning the full table. Cluster by <code>client_request_host</code> and <code>edge_response_status</code> for the most common filter patterns.</div></div>
+    </div>
+
+    <h3 class="h3-gap">Cloudflare HTTP Request Logs — All Fields & Dimensions</h3>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr><th>Field Name</th><th>Type</th><th>Category</th><th>Description & ODP use</th></tr></thead>
+        <tbody>
+          <tr><td>ray_id</td><td><span class="tag tag--gold">STRING</span></td><td><span class="tag tag--gold">Identity</span></td><td>Unique Cloudflare request ID — primary deduplication key; also shown in browser headers for debugging</td></tr>
+          <tr><td>timestamp</td><td><span class="tag tag--blue">TIMESTAMP</span></td><td><span class="tag tag--gold">Identity</span></td><td>Exact UTC datetime of the request — partition column in BigQuery</td></tr>
+          <tr><td>client_ip</td><td><span class="tag tag--gold">STRING</span></td><td><span class="tag tag--blue">Client</span></td><td>Visitor IP address — hash or drop before loading if GDPR applies to your use case</td></tr>
+          <tr><td>client_country</td><td><span class="tag tag--gold">STRING</span></td><td><span class="tag tag--blue">Client</span></td><td>ISO 3166-1 alpha-2 country code from IP geolocation (GB, US, DE…)</td></tr>
+          <tr><td>client_asn</td><td><span class="tag tag--blue">INTEGER</span></td><td><span class="tag tag--blue">Client</span></td><td>Autonomous System Number — identifies ISPs and cloud providers (AWS, GCP, residential)</td></tr>
+          <tr><td>client_device_type</td><td><span class="tag tag--gold">STRING</span></td><td><span class="tag tag--blue">Client</span></td><td>desktop, mobile, tablet — derived from user agent at Cloudflare edge</td></tr>
+          <tr><td>client_request_host</td><td><span class="tag tag--gold">STRING</span></td><td><span class="tag tag--cyan">Request</span></td><td>Hostname from the request (f1racing.win) — use to filter your domain when zone logs mix subdomains</td></tr>
+          <tr><td>client_request_uri</td><td><span class="tag tag--gold">STRING</span></td><td><span class="tag tag--cyan">Request</span></td><td>Full URI path including query string — strip query string for page-level grouping</td></tr>
+          <tr><td>client_request_method</td><td><span class="tag tag--gold">STRING</span></td><td><span class="tag tag--cyan">Request</span></td><td>GET, POST, HEAD, OPTIONS — filter to GET for page-view equivalents</td></tr>
+          <tr><td>client_request_referer</td><td><span class="tag tag--gold">STRING</span></td><td><span class="tag tag--cyan">Request</span></td><td>HTTP Referer header — raw referrer before GA4 attribution processing</td></tr>
+          <tr><td>client_request_user_agent</td><td><span class="tag tag--gold">STRING</span></td><td><span class="tag tag--cyan">Request</span></td><td>Full user agent string — parse with regex to identify bots (Googlebot, Bingbot, scrapers)</td></tr>
+          <tr><td>client_request_bytes</td><td><span class="tag tag--blue">INTEGER</span></td><td><span class="tag tag--cyan">Request</span></td><td>Size of the inbound request in bytes — flag abnormally large POST payloads</td></tr>
+          <tr><td>edge_response_status</td><td><span class="tag tag--blue">INTEGER</span></td><td><span class="tag tag--grn">Response</span></td><td>HTTP status code (200, 301, 404, 500…) — primary filter for error rate monitoring</td></tr>
+          <tr><td>edge_response_bytes</td><td><span class="tag tag--blue">INTEGER</span></td><td><span class="tag tag--grn">Response</span></td><td>Bytes served to the client — multiply by cost/GB to attribute CDN bandwidth cost per URL</td></tr>
+          <tr><td>edge_response_compression_ratio</td><td><span class="tag tag--blue">FLOAT</span></td><td><span class="tag tag--grn">Response</span></td><td>Gzip/Brotli compression ratio — values near 1.0 mean the asset is already compressed (images, videos)</td></tr>
+          <tr><td>cache_status</td><td><span class="tag tag--gold">STRING</span></td><td><span class="tag tag--grn">Response</span></td><td>HIT, MISS, EXPIRED, BYPASS, DYNAMIC, REVALIDATED — the CDN cache effectiveness signal</td></tr>
+          <tr><td>cache_tier_colocated</td><td><span class="tag tag--gold">STRING</span></td><td><span class="tag tag--grn">Response</span></td><td>Tiered cache layer that served the response — present on Business/Enterprise plans</td></tr>
+          <tr><td>edge_colo_id</td><td><span class="tag tag--blue">INTEGER</span></td><td><span class="tag tag--grn">Response</span></td><td>Cloudflare PoP that handled the request — maps to a data centre location (LHR, JFK, SIN…)</td></tr>
+          <tr><td>edge_time_to_first_byte_ms</td><td><span class="tag tag--blue">INTEGER</span></td><td><span class="tag tag--purp">Performance</span></td><td>Milliseconds from request received at edge to first byte sent — your server TTFB as seen from Cloudflare</td></tr>
+          <tr><td>origin_response_status</td><td><span class="tag tag--blue">INTEGER</span></td><td><span class="tag tag--purp">Performance</span></td><td>HTTP status from your origin server — distinguish Cloudflare errors (edge_response_status) from origin errors</td></tr>
+          <tr><td>origin_response_time</td><td><span class="tag tag--blue">INTEGER</span></td><td><span class="tag tag--purp">Performance</span></td><td>Nanoseconds your origin took to respond — convert to ms (÷ 1,000,000) for dashboards</td></tr>
+          <tr><td>worker_cpu_time</td><td><span class="tag tag--blue">INTEGER</span></td><td><span class="tag tag--purp">Performance</span></td><td>Microseconds of CPU used by a Cloudflare Worker — SUM by worker route to track cost and limits</td></tr>
+          <tr><td>worker_status</td><td><span class="tag tag--gold">STRING</span></td><td><span class="tag tag--purp">Performance</span></td><td>ok, exception, exceeded limits — flag non-ok workers for alerting</td></tr>
+          <tr><td>bot_score</td><td><span class="tag tag--blue">INTEGER</span></td><td><span class="tag tag--red">Bot / Security</span></td><td>Cloudflare Bot Management score 1–99: low = likely bot, high = likely human. Requires Bot Management add-on.</td></tr>
+          <tr><td>bot_score_src</td><td><span class="tag tag--gold">STRING</span></td><td><span class="tag tag--red">Bot / Security</span></td><td>How the score was determined: Heuristics, Machine Learning, Verified Bot, etc.</td></tr>
+          <tr><td>firewall_matches_actions</td><td><span class="tag tag--gold">ARRAY</span></td><td><span class="tag tag--red">Bot / Security</span></td><td>WAF actions taken: allow, block, challenge, log — present when Firewall Events log is enabled</td></tr>
+          <tr><td>firewall_matches_rule_ids</td><td><span class="tag tag--gold">ARRAY</span></td><td><span class="tag tag--red">Bot / Security</span></td><td>WAF rule IDs matched — join to Cloudflare rule description lookup for human-readable labels</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3 class="h3-gap">Cleaning logic — what to strip before loading into ODP</h3>
+    <div class="code-wrap">
+<pre><span class="cm">-- Apply in a Cloud Function or Dataflow job before the BigQuery load</span>
+<span class="kw">SELECT</span>
+  ray_id,
+  <span class="fn">TIMESTAMP_SECONDS</span>(timestamp)                           <span class="kw">AS</span> request_time,
+  client_country, client_device_type,
+  client_request_host,
+  <span class="fn">REGEXP_REPLACE</span>(client_request_uri, <span class="str">r'\?.*'</span>, <span class="str">''</span>)         <span class="kw">AS</span> page_path,  <span class="cm">-- strip query string</span>
+  client_request_method,
+  client_request_user_agent,
+  edge_response_status,
+  edge_response_bytes,
+  cache_status,
+  edge_time_to_first_byte_ms,
+  CAST(origin_response_time / <span class="num">1000000</span> <span class="kw">AS</span> INT64)             <span class="kw">AS</span> origin_ms,
+  worker_cpu_time,
+  worker_status,
+  bot_score,
+  <span class="cm">-- Crawler taxonomy — 7 categories. User-agent strings can be spoofed;</span>
+  <span class="cm">-- prefer bot_score_src = 'Verified Bot' where available (Bot Management plan required).</span>
+  <span class="cm">-- Never classify bot_score >= threshold as 'human' — high score means likely human, not confirmed.</span>
+  <span class="kw">CASE</span>
+    <span class="cm">-- Verified crawlers (Cloudflare confirms identity — most reliable)</span>
+    <span class="kw">WHEN</span> bot_score_src = <span class="str">'Verified Bot'</span>
+      <span class="kw">AND</span> <span class="fn">REGEXP_CONTAINS</span>(client_request_user_agent, <span class="str">r'(?i)Googlebot|Google-InspectionTool'</span>)
+                                                              <span class="kw">THEN</span> <span class="str">'search_crawler_google'</span>
+    <span class="kw">WHEN</span> bot_score_src = <span class="str">'Verified Bot'</span>
+      <span class="kw">AND</span> <span class="fn">REGEXP_CONTAINS</span>(client_request_user_agent, <span class="str">r'(?i)bingbot|msnbot'</span>)
+                                                              <span class="kw">THEN</span> <span class="str">'search_crawler_bing'</span>
+    <span class="cm">-- AI search crawlers (user-agent match — verify IP if possible)</span>
+    <span class="kw">WHEN</span> <span class="fn">REGEXP_CONTAINS</span>(client_request_user_agent, <span class="str">r'(?i)OAI-SearchBot|ChatGPT-User'</span>)
+                                                              <span class="kw">THEN</span> <span class="str">'ai_search_crawler'</span>
+    <span class="cm">-- AI training crawlers</span>
+    <span class="kw">WHEN</span> <span class="fn">REGEXP_CONTAINS</span>(client_request_user_agent, <span class="str">r'(?i)GPTBot|CCBot|anthropic-ai|Claude-Web'</span>)
+                                                              <span class="kw">THEN</span> <span class="str">'ai_training_crawler'</span>
+    <span class="cm">-- Other verified bots (Cloudflare-confirmed, non-search)</span>
+    <span class="kw">WHEN</span> bot_score_src = <span class="str">'Verified Bot'</span>                      <span class="kw">THEN</span> <span class="str">'verified_other_bot'</span>
+    <span class="cm">-- Suspected automation (low bot score, not verified)</span>
+    <span class="kw">WHEN</span> bot_score <span class="kw">IS NOT NULL</span> <span class="kw">AND</span> bot_score &lt; <span class="num">30</span>           <span class="kw">THEN</span> <span class="str">'suspected_automation'</span>
+    <span class="cm">-- Likely human (high bot score = likely human, but not confirmed)</span>
+    <span class="kw">WHEN</span> bot_score <span class="kw">IS NOT NULL</span> <span class="kw">AND</span> bot_score >= <span class="num">80</span>          <span class="kw">THEN</span> <span class="str">'likely_human'</span>
+    <span class="kw">WHEN</span> bot_score <span class="kw">IS NOT NULL</span> <span class="kw">AND</span> bot_score >= <span class="num">30</span>          <span class="kw">THEN</span> <span class="str">'indeterminate'</span>
+    <span class="cm">-- Insufficient evidence to classify</span>
+    <span class="kw">ELSE</span> <span class="str">'unknown'</span>
+  <span class="kw">END</span>                                                          <span class="kw">AS</span> traffic_type
+<span class="kw">FROM</span> <span class="fn">`raw.cf_http_requests`</span>
+<span class="kw">WHERE</span>
+  <span class="cm">-- Exclude internal noise</span>
+  client_request_uri <span class="kw">NOT LIKE</span> <span class="str">'/healthz%'</span>
+  <span class="kw">AND</span> client_request_uri <span class="kw">NOT LIKE</span> <span class="str">'/favicon%'</span>
+  <span class="kw">AND</span> client_request_method = <span class="str">'GET'</span>
+  <span class="cm">-- Deduplicate (ray_id is unique per request)</span>
+  <span class="kw">QUALIFY</span> <span class="fn">ROW_NUMBER</span>() <span class="kw">OVER</span> (<span class="kw">PARTITION BY</span> ray_id) = <span class="num">1</span>;</pre>
+    </div>
+
+    <h3 class="h3-gap">Joining Cloudflare data to GA4 sessions — aggregate-first approach</h3>
+    <div class="callout callout--red" style="border-color:var(--red);background:var(--reddim)">
+      <strong>⚠️ Do not join raw CF requests directly to session rows.</strong> With 100 GA4 sessions and 1,000 CF requests for the same page, a direct join produces 100,000 rows. <code>COUNT(ray_id)</code> inflates to 100× the real value. Always aggregate each dataset independently first, then join the two aggregated summaries.
+    </div>
+    <div class="code-wrap">
+<pre><span class="cm">-- Aggregate GA4 sessions first (one row per page × date × country × device)</span>
+<span class="kw">WITH</span> ga4_agg <span class="kw">AS</span> (
+  <span class="kw">SELECT</span>
+    landing_page                                                       <span class="kw">AS</span> page_path,
+    session_date,
+    geo_country,
+    device_category,
+    <span class="fn">COUNT</span>(DISTINCT session_key)                                        <span class="kw">AS</span> sessions,
+    <span class="fn">COUNTIF</span>(purchase_revenue_usd > <span class="num">0</span>)                                 <span class="kw">AS</span> converting_sessions,
+    <span class="fn">SUM</span>(purchase_revenue_usd)                                          <span class="kw">AS</span> revenue_usd
+  <span class="kw">FROM</span> <span class="fn">curated.fct_ga4_sessions</span>
+  <span class="kw">GROUP BY</span> <span class="num">1</span>,<span class="num">2</span>,<span class="num">3</span>,<span class="num">4</span>
+),
+<span class="cm">-- Aggregate Cloudflare requests first (one row per page × date × country × device)</span>
+cf_agg <span class="kw">AS</span> (
+  <span class="kw">SELECT</span>
+    page_path,
+    <span class="fn">DATE</span>(request_time)                                                 <span class="kw">AS</span> request_date,
+    client_country,
+    client_device_type,
+    <span class="fn">COUNT</span>(*)                                                           <span class="kw">AS</span> total_requests,
+    <span class="fn">COUNTIF</span>(traffic_type = <span class="str">'likely_human'</span>)                            <span class="kw">AS</span> human_requests,
+    <span class="fn">COUNTIF</span>(<span class="fn">STARTS_WITH</span>(traffic_type, <span class="str">'search_crawler'</span>))             <span class="kw">AS</span> search_bot_requests,
+    <span class="fn">COUNTIF</span>(traffic_type = <span class="str">'ai_search_crawler'</span>)                       <span class="kw">AS</span> ai_crawler_requests,
+    <span class="fn">COUNTIF</span>(cache_status = <span class="str">'HIT'</span>)                                     <span class="kw">AS</span> cache_hits,
+    <span class="fn">SAFE_DIVIDE</span>(<span class="fn">COUNTIF</span>(cache_status = <span class="str">'HIT'</span>), <span class="fn">COUNT</span>(*))            <span class="kw">AS</span> cache_hit_rate,
+    <span class="fn">AVG</span>(edge_time_to_first_byte_ms)                                    <span class="kw">AS</span> avg_ttfb_ms,
+    <span class="fn">SUM</span>(edge_response_bytes) / <span class="num">1048576.0</span>                             <span class="kw">AS</span> bandwidth_mb
+  <span class="kw">FROM</span> <span class="fn">curated.fct_cf_requests</span>
+  <span class="kw">WHERE</span> edge_response_status = <span class="num">200</span>
+  <span class="kw">GROUP BY</span> <span class="num">1</span>,<span class="num">2</span>,<span class="num">3</span>,<span class="num">4</span>
+)
+<span class="cm">-- Join the two aggregations — no row explosion possible</span>
+<span class="kw">SELECT</span>
+  <span class="fn">COALESCE</span>(g.page_path, c.page_path)    <span class="kw">AS</span> page_path,
+  <span class="fn">COALESCE</span>(g.session_date, c.request_date) <span class="kw">AS</span> report_date,
+  <span class="fn">COALESCE</span>(g.geo_country, c.client_country) <span class="kw">AS</span> country,
+  g.sessions, g.converting_sessions, g.revenue_usd,
+  c.total_requests, c.human_requests,
+  c.search_bot_requests, c.ai_crawler_requests,
+  c.cache_hit_rate, c.avg_ttfb_ms, c.bandwidth_mb
+<span class="kw">FROM</span> ga4_agg g
+<span class="kw">FULL OUTER JOIN</span> cf_agg c
+  <span class="kw">ON</span>  g.page_path       = c.page_path
+  <span class="kw">AND</span> g.session_date    = c.request_date
+  <span class="kw">AND</span> g.geo_country     = c.client_country;</pre>
+    </div>
+
+    <div class="callout callout--gold">
+      <strong>What this joined view unlocks:</strong> Pages where <code>search_bot_requests &gt; 0</code> but <code>sessions = 0</code> → crawled but not driving human traffic (indexing or relevance issue). Pages with high <code>total_requests</code> but near-zero <code>human_requests</code> → bot inflation not visible in GA4. Pages with <code>avg_ttfb_ms &gt; 500</code> → origin is slow regardless of cache. Pages with low <code>cache_hit_rate</code> → costly origin load on every request. <strong>Note:</strong> a crawler visit is evidence of crawl activity only — it does not confirm indexing, model training, or AI citation.
+    </div>
+  </div>
+</section>
+
+<!-- ═══ BQ MODEL ═══ -->
+<section id="bq-model" class="section">
+  <div class="wrap">
+    <div class="eyebrow"><div class="eyebrow-line" style="background:var(--grn)"></div>05 — BigQuery ODP Data Model</div>
+    <h2>Unified ODP — 5 Core Tables (GA4 + Ads + Cloudflare)</h2>
+    <p class="lead">Build a mart layer on top of the raw GA4 export, Ads transfer, and cleaned Cloudflare logs. These five tables are the single source of truth — the ODP — that feeds Databricks Genie and all dashboards.</p>
+
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr><th>Table Name</th><th>Grain</th><th>Primary Join Key</th><th>Source</th><th>Rows / day (est.)</th></tr></thead>
+        <tbody>
+          <tr><td>fct_sessions</td><td>1 row per session</td><td>user_pseudo_id + session_id</td><td>GA4 events_*</td><td>~pageviews ÷ 5</td></tr>
+          <tr><td>fct_events</td><td>1 row per event</td><td>event_timestamp + user_pseudo_id</td><td>GA4 events_*</td><td>= pageviews × 3–5</td></tr>
+          <tr><td>fct_campaign_perf</td><td>campaign × date × device</td><td>campaign_id + segments.date</td><td>Google Ads transfer</td><td>campaigns × devices</td></tr>
+          <tr><td>fct_attribution</td><td>session joined to Ads click</td><td>gclid (GA4) ↔ gclid (Ads)</td><td>fct_sessions + Ads clicks report</td><td>= paid sessions</td></tr>
+          <tr><td>fct_cf_requests</td><td>1 row per HTTP request</td><td>ray_id (unique per request)</td><td>Cloudflare Logpush → cleaned</td><td>= all requests incl. bots &amp; cache hits</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="callout callout--red" style="border-color:var(--red);background:var(--reddim)">
+      <strong>⚠️ Common SQL errors to avoid in GA4:</strong> (1) Never cross-join <code>UNNEST(event_params)</code> at the outer query level — it multiplies every event into one row per parameter, inflating pageview and purchase counts. Extract parameters with a subquery or conditional aggregation. (2) Never group by <code>user_pseudo_id + event_date</code> alone — a user can have multiple sessions in one day; the correct grain is <code>user_pseudo_id + ga_session_id</code>. (3) Never use <code>MAX(page_location)</code> for the landing page — it returns the lexicographically largest URL, not the first. Use <code>MIN_BY</code> ordered by event_timestamp.
+    </div>
+
+    <h3 class="h3-gap">Corrected SQL — session table from GA4 events</h3>
+    <div class="code-wrap">
+<pre><span class="cm">-- Step 1: flatten event_params safely using a subquery per parameter (no row explosion)</span>
+<span class="kw">CREATE OR REPLACE TABLE</span> <span class="fn">curated.fct_ga4_sessions</span>
+<span class="kw">PARTITION BY</span> session_date
+<span class="kw">CLUSTER BY</span> medium, device_category
+<span class="kw">AS</span>
+<span class="kw">WITH</span> events <span class="kw">AS</span> (
+  <span class="kw">SELECT</span>
+    user_pseudo_id,
+    event_name,
+    event_timestamp,
+    event_date,
+    <span class="cm">-- Extract session_id once per event without UNNEST at outer scope</span>
+    (<span class="kw">SELECT</span> value.int_value    <span class="kw">FROM</span> <span class="fn">UNNEST</span>(event_params) <span class="kw">WHERE</span> key = <span class="str">'ga_session_id'</span>  <span class="kw">LIMIT</span> <span class="num">1</span>) <span class="kw">AS</span> ga_session_id,
+    (<span class="kw">SELECT</span> value.string_value <span class="kw">FROM</span> <span class="fn">UNNEST</span>(event_params) <span class="kw">WHERE</span> key = <span class="str">'source'</span>        <span class="kw">LIMIT</span> <span class="num">1</span>) <span class="kw">AS</span> source,
+    (<span class="kw">SELECT</span> value.string_value <span class="kw">FROM</span> <span class="fn">UNNEST</span>(event_params) <span class="kw">WHERE</span> key = <span class="str">'medium'</span>        <span class="kw">LIMIT</span> <span class="num">1</span>) <span class="kw">AS</span> medium,
+    (<span class="kw">SELECT</span> value.string_value <span class="kw">FROM</span> <span class="fn">UNNEST</span>(event_params) <span class="kw">WHERE</span> key = <span class="str">'campaign'</span>      <span class="kw">LIMIT</span> <span class="num">1</span>) <span class="kw">AS</span> campaign,
+    (<span class="kw">SELECT</span> value.string_value <span class="kw">FROM</span> <span class="fn">UNNEST</span>(event_params) <span class="kw">WHERE</span> key = <span class="str">'gclid'</span>         <span class="kw">LIMIT</span> <span class="num">1</span>) <span class="kw">AS</span> gclid,
+    (<span class="kw">SELECT</span> value.string_value <span class="kw">FROM</span> <span class="fn">UNNEST</span>(event_params) <span class="kw">WHERE</span> key = <span class="str">'page_location'</span> <span class="kw">LIMIT</span> <span class="num">1</span>) <span class="kw">AS</span> page_location,
+    (<span class="kw">SELECT</span> value.string_value <span class="kw">FROM</span> <span class="fn">UNNEST</span>(event_params) <span class="kw">WHERE</span> key = <span class="str">'transaction_id'</span><span class="kw">LIMIT</span> <span class="num">1</span>) <span class="kw">AS</span> transaction_id,
+    (<span class="kw">SELECT</span> value.float_value  <span class="kw">FROM</span> <span class="fn">UNNEST</span>(event_params) <span class="kw">WHERE</span> key = <span class="str">'value'</span>         <span class="kw">LIMIT</span> <span class="num">1</span>) <span class="kw">AS</span> event_value,
+    ecommerce.purchase_revenue_in_usd <span class="kw">AS</span> purchase_revenue_usd,
+    ecommerce.transaction_id          <span class="kw">AS</span> ecommerce_transaction_id,
+    device.category                   <span class="kw">AS</span> device_category,
+    geo.country, geo.city
+  <span class="kw">FROM</span> <span class="fn">`project.analytics_123456789.events_*`</span>
+  <span class="kw">WHERE</span> _TABLE_SUFFIX <span class="kw">BETWEEN</span> <span class="str">'20260101'</span> <span class="kw">AND</span> <span class="fn">FORMAT_DATE</span>(<span class="str">'%Y%m%d'</span>, <span class="fn">CURRENT_DATE</span>())
+),
+<span class="cm">-- Step 2: get the true landing page = page_location on the first event of each session</span>
+first_event <span class="kw">AS</span> (
+  <span class="kw">SELECT</span> user_pseudo_id, ga_session_id, page_location <span class="kw">AS</span> landing_page
+  <span class="kw">FROM</span> events
+  <span class="kw">WHERE</span> event_name = <span class="str">'page_view'</span>
+  <span class="kw">QUALIFY</span> <span class="fn">ROW_NUMBER</span>() <span class="kw">OVER</span> (<span class="kw">PARTITION BY</span> user_pseudo_id, ga_session_id
+                              <span class="kw">ORDER BY</span> event_timestamp) = <span class="num">1</span>
+),
+<span class="cm">-- Step 3: deduplicate purchases by transaction_id before aggregating revenue</span>
+purchases <span class="kw">AS</span> (
+  <span class="kw">SELECT</span> user_pseudo_id, ga_session_id,
+    <span class="fn">SUM</span>(purchase_revenue_usd) <span class="kw">AS</span> purchase_revenue_usd
+  <span class="kw">FROM</span> (
+    <span class="kw">SELECT</span> user_pseudo_id, ga_session_id, ecommerce_transaction_id, purchase_revenue_usd
+    <span class="kw">FROM</span> events <span class="kw">WHERE</span> event_name = <span class="str">'purchase'</span>
+    <span class="kw">QUALIFY</span> <span class="fn">ROW_NUMBER</span>() <span class="kw">OVER</span> (<span class="kw">PARTITION BY</span> ecommerce_transaction_id) = <span class="num">1</span>
+  ) <span class="kw">GROUP BY</span> <span class="num">1</span>, <span class="num">2</span>
+)
+<span class="cm">-- Step 4: aggregate to session grain (user_pseudo_id + ga_session_id)</span>
+<span class="kw">SELECT</span>
+  e.user_pseudo_id,
+  e.ga_session_id,
+  <span class="fn">CONCAT</span>(e.user_pseudo_id, <span class="str">'.'</span>, <span class="fn">CAST</span>(e.ga_session_id <span class="kw">AS</span> STRING)) <span class="kw">AS</span> session_key,
+  <span class="fn">MIN</span>(e.event_date)             <span class="kw">AS</span> session_date,
+  <span class="fn">MAX</span>(e.source)                 <span class="kw">AS</span> source,
+  <span class="fn">MAX</span>(e.medium)                 <span class="kw">AS</span> medium,
+  <span class="fn">MAX</span>(e.campaign)               <span class="kw">AS</span> campaign,
+  <span class="fn">MAX</span>(e.gclid)                  <span class="kw">AS</span> gclid,
+  f.landing_page,
+  <span class="fn">COUNTIF</span>(e.event_name = <span class="str">'page_view'</span>) <span class="kw">AS</span> pageviews,
+  <span class="fn">COALESCE</span>(p.purchase_revenue_usd, <span class="num">0</span>) <span class="kw">AS</span> purchase_revenue_usd,
+  <span class="fn">MAX</span>(e.device_category)        <span class="kw">AS</span> device_category,
+  <span class="fn">MAX</span>(e.geo.country)            <span class="kw">AS</span> geo_country,
+  <span class="fn">MAX</span>(e.geo.city)               <span class="kw">AS</span> geo_city
+<span class="kw">FROM</span> events e
+<span class="kw">LEFT JOIN</span> first_event f <span class="kw">USING</span> (user_pseudo_id, ga_session_id)
+<span class="kw">LEFT JOIN</span> purchases p   <span class="kw">USING</span> (user_pseudo_id, ga_session_id)
+<span class="kw">WHERE</span> e.ga_session_id <span class="kw">IS NOT NULL</span>
+<span class="kw">GROUP BY</span> e.user_pseudo_id, e.ga_session_id, f.landing_page, p.purchase_revenue_usd;</pre>
+    </div>
+
+    <h3 class="h3-gap">Attribution model — campaign-level, not GCLID-level</h3>
+    <div class="callout callout--gold">
+      <strong>⚠️ Important architectural note:</strong> The Google Ads BigQuery Data Transfer Service exports campaign-level performance tables — these contain aggregated impressions, clicks, spend, and conversions per campaign/date/device. They do <em>not</em> contain individual click GCLIDs. Joining sessions to campaigns via <code>s.gclid = a.gclid</code> will not work with the transfer tables. Use one of two approaches below.
+    </div>
+    <div class="code-wrap">
+<pre><span class="cm">-- APPROACH A: Campaign-level comparison (always available from Data Transfer)</span>
+<span class="cm">-- Compare GA4 sessions from paid search vs Ads campaign spend at campaign × date grain</span>
+<span class="cm">-- This is a comparison, not a click-level join — do not calculate per-session ROAS</span>
+<span class="kw">SELECT</span>
+  s.campaign,
+  s.session_date,
+  s.device_category,
+  <span class="fn">COUNT</span>(DISTINCT s.session_key)             <span class="kw">AS</span> ga4_paid_sessions,
+  <span class="fn">SUM</span>(s.purchase_revenue_usd)               <span class="kw">AS</span> ga4_revenue_usd,
+  a.clicks                                   <span class="kw">AS</span> ads_clicks,
+  a.cost_micros / <span class="num">1000000.0</span>                 <span class="kw">AS</span> ads_cost,
+  <span class="fn">SAFE_DIVIDE</span>(<span class="fn">SUM</span>(s.purchase_revenue_usd),
+    a.cost_micros / <span class="num">1000000.0</span>)              <span class="kw">AS</span> campaign_roas_estimate  <span class="cm">-- aggregate estimate</span>
+<span class="kw">FROM</span> <span class="fn">curated.fct_ga4_sessions</span> s
+<span class="kw">LEFT JOIN</span> <span class="fn">curated.fct_campaign_daily</span> a
+  <span class="kw">ON</span>  s.campaign        = a.campaign_name
+  <span class="kw">AND</span> s.session_date    = a.report_date
+  <span class="kw">AND</span> s.device_category = a.device_segment
+<span class="kw">WHERE</span> s.medium = <span class="str">'cpc'</span>
+  <span class="kw">AND</span> s.session_date >= <span class="fn">DATE_SUB</span>(<span class="fn">CURRENT_DATE</span>(), <span class="kw">INTERVAL</span> <span class="num">30</span> <span class="kw">DAY</span>)
+<span class="kw">GROUP BY</span> s.campaign, s.session_date, s.device_category, a.clicks, a.cost_micros;
+
+<span class="cm">-- APPROACH B: Click-level attribution via GCLID (requires a click-level source)</span>
+<span class="cm">-- Only possible if you export Google Ads click performance report separately via Ads API</span>
+<span class="cm">-- fct_ads_clicks must contain: gclid, campaign_name, ad_group_name, keyword_text, click_date</span>
+<span class="kw">SELECT</span>
+  s.session_key, s.gclid, s.landing_page,
+  s.purchase_revenue_usd,
+  c.campaign_name, c.ad_group_name, c.keyword_text
+<span class="kw">FROM</span> <span class="fn">curated.fct_ga4_sessions</span> s
+<span class="kw">JOIN</span> <span class="fn">curated.fct_ads_clicks</span> c <span class="kw">ON</span> s.gclid = c.gclid
+<span class="kw">WHERE</span> s.gclid <span class="kw">IS NOT NULL</span>;
+<span class="cm">-- Note: campaign spend cannot be allocated to individual sessions from this table.</span>
+<span class="cm">-- Session-level ROAS is not calculable without click-cost data.</span></pre>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ SEARCH CONSOLE ═══ -->
+<section id="gsc-setup" class="section">
+  <div class="wrap">
+    <div class="eyebrow"><div class="eyebrow-line" style="background:var(--grn)"></div>Module B — Search Console</div>
+    <h2>Google Search Console — The Missing SEO Source</h2>
+    <p class="lead">Search Console is a mandatory addition to any SEO intelligence architecture. Cloudflare tells you what <em>requested</em> your pages; Search Console tells you what <em>Google reports as indexed</em> and what organic performance those pages achieve. Without it, you have crawler activity with no indexing or ranking context.</p>
+
+    <div class="callout callout--grn">
+      <strong>Important scope limitation:</strong> Search Console describes Google's view only. It does not provide indexing status for Bing, DuckDuckGo, or any other search engine. "Not indexed in GSC" means Google has not indexed it — it may still appear in other engines.
+    </div>
+
+    <h3>Three APIs — what each provides</h3>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr><th>API</th><th>What it returns</th><th>Key use in ODP</th><th>Latency</th></tr></thead>
+        <tbody>
+          <tr>
+            <td>Search Analytics API</td>
+            <td>Clicks, impressions, CTR, average position per query/page/country/device</td>
+            <td><code>fct_search_console_daily</code> — organic search performance per URL per day</td>
+            <td>2–3 day lag</td>
+          </tr>
+          <tr>
+            <td>URL Inspection API</td>
+            <td>Index status (Indexed, Not Indexed, Crawled but not indexed), last crawl date, canonical URL as Google sees it, AMP/mobile usability</td>
+            <td><code>fct_url_inspection</code> — one row per URL per inspection date</td>
+            <td>Near real-time, rate-limited (2,000 req/day)</td>
+          </tr>
+          <tr>
+            <td>Sitemaps API</td>
+            <td>Submitted sitemap URLs, pages discovered, pages indexed, errors</td>
+            <td>Page inventory — the list of all URLs that <em>should</em> be indexed</td>
+            <td>Varies</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3 class="h3-gap">What GSC + Cloudflare combined can answer</h3>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr><th>Investigation</th><th>Cloudflare signal</th><th>Search Console signal</th><th>Diagnosis</th></tr></thead>
+        <tbody>
+          <tr><td>Pages not being crawled</td><td>Zero Googlebot requests in 30 days</td><td>Not in URL Inspection results</td><td>Not in sitemap or blocked by robots.txt</td></tr>
+          <tr><td>Crawled but not indexed</td><td>Googlebot requests present (200 response)</td><td>URL Inspection: "Crawled — currently not indexed"</td><td>Thin content, duplicate, or manual action</td></tr>
+          <tr><td>Indexed but invisible</td><td>Googlebot crawls present</td><td>Indexed, but impressions = 0</td><td>Ranking too low to appear or wrong intent match</td></tr>
+          <tr><td>High impressions, low CTR</td><td>n/a</td><td>impressions &gt; 500, CTR &lt; 2%</td><td>Title/description not compelling enough</td></tr>
+          <tr><td>Blocked AI crawlers</td><td>GPTBot or OAI-SearchBot: edge_response = 403</td><td>n/a</td><td>robots.txt blocks AI crawlers — intentional or accidental?</td></tr>
+          <tr><td>AI crawled but no AI referrals</td><td>ai_search_crawler requests &gt; 0</td><td>Google Search Generative Experience referrals near zero in GA4</td><td>Crawled by AI but not surfaced in AI answers</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3 class="h3-gap">SEO page health fact table — fct_seo_page_health</h3>
+    <div class="code-wrap">
+<pre><span class="cm">-- Daily snapshot: one row per canonical URL — joins GSC + Cloudflare + GA4 at page grain</span>
+<span class="kw">CREATE OR REPLACE TABLE</span> <span class="fn">curated.fct_seo_page_health</span>
+<span class="kw">PARTITION BY</span> report_date <span class="kw">AS</span>
+<span class="kw">SELECT</span>
+  p.canonical_url,
+  p.report_date,
+  <span class="cm">-- Google Search Console</span>
+  sc.impressions, sc.clicks, sc.ctr, sc.avg_position,
+  ui.index_status, ui.last_crawl_time, ui.canonical_as_indexed,
+  <span class="cm">-- Cloudflare crawler signals</span>
+  cr.search_bot_requests   <span class="kw">AS</span> googlebot_requests_30d,
+  cr.ai_crawler_requests   <span class="kw">AS</span> ai_crawler_requests_30d,
+  cr.ai_search_crawler_pct <span class="kw">AS</span> ai_search_share,
+  cr.error_4xx_count, cr.error_5xx_count,
+  <span class="cm">-- GA4 human engagement</span>
+  g.sessions               <span class="kw">AS</span> human_sessions,
+  g.revenue_usd,
+  <span class="fn">SAFE_DIVIDE</span>(g.converting_sessions, g.sessions) <span class="kw">AS</span> conversion_rate,
+  <span class="cm">-- Derived issue flags</span>
+  <span class="kw">CASE</span>
+    <span class="kw">WHEN</span> cr.googlebot_requests_30d = <span class="num">0</span>           <span class="kw">THEN</span> <span class="str">'not_crawled'</span>
+    <span class="kw">WHEN</span> ui.index_status != <span class="str">'INDEXED'</span>
+      <span class="kw">AND</span> cr.googlebot_requests_30d > <span class="num">0</span>           <span class="kw">THEN</span> <span class="str">'crawled_not_indexed'</span>
+    <span class="kw">WHEN</span> cr.error_5xx_count > <span class="num">0</span>                   <span class="kw">THEN</span> <span class="str">'server_error'</span>
+    <span class="kw">WHEN</span> sc.impressions > <span class="num">100</span> <span class="kw">AND</span> sc.ctr < <span class="num">0.02</span>  <span class="kw">THEN</span> <span class="str">'low_ctr'</span>
+    <span class="kw">WHEN</span> ui.index_status = <span class="str">'INDEXED'</span>
+      <span class="kw">AND</span> sc.impressions = <span class="num">0</span>                       <span class="kw">THEN</span> <span class="str">'indexed_invisible'</span>
+    <span class="kw">ELSE</span> <span class="str">'healthy'</span>
+  <span class="kw">END</span> <span class="kw">AS</span> seo_issue_flag
+<span class="kw">FROM</span> <span class="fn">staging.page_inventory</span> p
+<span class="kw">LEFT JOIN</span> <span class="fn">curated.fct_search_console_daily</span> sc <span class="kw">ON</span> p.canonical_url = sc.page AND sc.date = p.report_date
+<span class="kw">LEFT JOIN</span> <span class="fn">curated.fct_url_inspection</span> ui        <span class="kw">ON</span> p.canonical_url = ui.inspected_url
+<span class="kw">LEFT JOIN</span> cf_aggregated cr                        <span class="kw">ON</span> p.canonical_url = cr.page_path AND cr.report_date = p.report_date
+<span class="kw">LEFT JOIN</span> ga4_aggregated g                        <span class="kw">ON</span> p.canonical_url = g.landing_page AND g.session_date = p.report_date;</pre>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ DATABRICKS GENIE ═══ -->
+<section id="databricks" class="section">
+  <div class="wrap">
+    <div class="eyebrow"><div class="eyebrow-line" style="background:var(--purp)"></div>Phase 4 — Databricks Genie AI (Optional)</div>
+    <h2>Databricks Genie — When to Add It and How</h2>
+    <p class="lead">Databricks Genie adds natural-language querying over your ODP. It is <strong>not required for Phase 1–3</strong>. If Tableau and BigQuery already answer your reporting needs, introduce Genie only when business users genuinely need ad-hoc, conversational data exploration without writing SQL.</p>
+
+    <div class="callout callout--purp">
+      <strong>Recommended phasing:</strong> Phase 1–2: BigQuery + Looker Studio (free, fast to implement). Phase 3: Tableau for executive dashboards. Phase 4: Databricks Genie for natural-language self-service. Each phase has standalone value. Do not delay Phase 1 waiting for Phase 4 to be scoped.
+    </div>
+
+    <h3>Setup — connecting BigQuery to Databricks</h3>
+    <div class="steps">
+      <div class="step"><div class="step__num">1</div><div class="step__body"><strong>Create a Databricks workspace</strong> on GCP (same region as BigQuery). Enable Unity Catalog — required for Genie.</div></div>
+      <div class="step"><div class="step__num">2</div><div class="step__body"><strong>Connect BigQuery as external data</strong> — Databricks → Data → External Data → Add connection → Type: BigQuery. Provide GCP service account JSON with <code>BigQuery Data Viewer</code> and <code>BigQuery Job User</code> roles.</div></div>
+      <div class="step"><div class="step__num">3</div><div class="step__body"><strong>Create external tables</strong> in Unity Catalog pointing at your BigQuery mart tables (<code>fct_sessions</code>, <code>fct_campaign_perf</code>, <code>fct_attribution</code>).</div></div>
+      <div class="step"><div class="step__num">4</div><div class="step__body"><strong>Write table descriptions</strong> in Unity Catalog — Genie uses these descriptions to understand what each column means. Write them in business terms: "session_id: unique identifier for a user visit. Combine with user_pseudo_id for a fully unique session key."</div></div>
+      <div class="step"><div class="step__num">5</div><div class="step__body"><strong>Create a Genie Space</strong> — Databricks → Genie → New space. Add the 4 mart tables as data sources. Write 5–10 example questions Genie should be able to answer.</div></div>
+      <div class="step"><div class="step__num">6</div><div class="step__body"><strong>Add trusted assets</strong> — pre-verified SQL snippets Genie can re-use. Add your ROAS formula, session deduplication logic, and revenue calculation as trusted assets.</div></div>
+    </div>
+
+    <div class="callout callout--purp">
+      <strong>Genie handles column ambiguity through context.</strong> If you have <code>cost_micros</code> in the Ads table, write in its Unity Catalog description: "Always divide by 1,000,000 to get the cost in account currency (GBP)." Genie will apply this automatically in every generated query.
+    </div>
+
+    <h3 class="h3-gap">Example Genie questions your data can answer</h3>
+    <div class="genie-grid">
+      <div class="genie-card">
+        <div class="genie-card__q">What is our ROAS by campaign this month vs last month?</div>
+        <div class="genie-card__a">Joins fct_attribution → groups by campaign_name → calculates revenue ÷ cost</div>
+      </div>
+      <div class="genie-card">
+        <div class="genie-card__q">Which landing pages drive the highest conversion rate from paid search?</div>
+        <div class="genie-card__a">Filters gclid IS NOT NULL → groups by landing_page → purchase_revenue / sessions</div>
+      </div>
+      <div class="genie-card">
+        <div class="genie-card__q">Show me organic vs paid sessions by device type over the last 30 days</div>
+        <div class="genie-card__a">Groups fct_sessions by medium (organic/cpc) × device_category × date</div>
+      </div>
+      <div class="genie-card">
+        <div class="genie-card__q">Which campaigns have impression share below 50% but high ROAS?</div>
+        <div class="genie-card__a">Joins campaign_perf — filters search_impression_share &lt; 0.5 AND ROAS &gt; threshold</div>
+      </div>
+      <div class="genie-card">
+        <div class="genie-card__q">What is the average order value by country this quarter?</div>
+        <div class="genie-card__a">Groups fct_sessions by geo.country → SUM(purchase_revenue) / COUNT(transaction_id)</div>
+      </div>
+      <div class="genie-card">
+        <div class="genie-card__q">Which keywords have quality score below 5 and are still active?</div>
+        <div class="genie-card__a">Queries fct_campaign_perf → filters keyword quality_score &lt; 5 AND status = ENABLED</div>
+      </div>
+    </div>
+
+    <h3 class="h3-gap">Unity Catalog table descriptions — example</h3>
+    <div class="code-wrap">
+<pre><span class="cm">-- Apply via Databricks SQL or UI: Catalog Explorer → Table → Edit</span>
+<span class="kw">COMMENT ON TABLE</span> <span class="fn">analytics.mart.fct_sessions</span> <span class="kw">IS</span>
+  <span class="str">'One row per user session. A session starts when a user arrives at the site and ends after 30 minutes of inactivity. Use session_id + user_pseudo_id as the unique key.'</span>;
+
+<span class="kw">ALTER TABLE</span> <span class="fn">analytics.mart.fct_sessions</span>
+  <span class="kw">ALTER COLUMN</span> gclid <span class="kw">COMMENT</span> <span class="str">'Google Click ID — present only for sessions that arrived via a Google Ads click. Join to fct_campaign_perf on gclid to get paid campaign attribution.'</span>;
+
+<span class="kw">ALTER TABLE</span> <span class="fn">analytics.mart.fct_campaign_perf</span>
+  <span class="kw">ALTER COLUMN</span> cost_micros <span class="kw">COMMENT</span> <span class="str">'Ad spend in micros. Always divide by 1000000 to convert to GBP. e.g. cost_micros / 1000000 AS cost_gbp'</span>;</pre>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ DASHBOARD ═══ -->
+<section id="dashboard" class="section">
+  <div class="wrap">
+    <div class="eyebrow"><div class="eyebrow-line" style="background:var(--gold)"></div>06 — Dashboard Design</div>
+    <h2>AI Dashboard — KPIs, Charts & Dimensions</h2>
+    <p class="lead">Use Databricks SQL Dashboards or connect Tableau / Looker Studio to BigQuery directly. The table below defines every KPI tile and chart with its exact SQL dimensions and measures.</p>
+
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr><th>KPI / Chart</th><th>Measure (SQL)</th><th>Dimensions</th><th>Chart Type</th><th>Source Table</th></tr></thead>
+        <tbody>
+          <tr><td>Total Sessions</td><td>COUNT(DISTINCT user_pseudo_id || session_id)</td><td>date</td><td>Trend line</td><td>fct_sessions</td></tr>
+          <tr><td>Engaged Sessions</td><td>COUNTIF(engaged_session_event = 1)</td><td>date, channel</td><td>Stacked bar</td><td>fct_sessions</td></tr>
+          <tr><td>Bounce Rate</td><td>COUNTIF(pageviews = 1) / COUNT(*)</td><td>landing_page, device</td><td>Table + heatmap</td><td>fct_sessions</td></tr>
+          <tr><td>Revenue</td><td>SUM(purchase_revenue)</td><td>date, channel, country</td><td>Area chart</td><td>fct_sessions</td></tr>
+          <tr><td>Conversion Rate</td><td>COUNTIF(purchase_revenue > 0) / COUNT(*)</td><td>device, channel, country</td><td>Bar + target line</td><td>fct_sessions</td></tr>
+          <tr><td>Average Order Value</td><td>SUM(revenue) / COUNT(DISTINCT transaction_id)</td><td>date, campaign</td><td>KPI tile + trend</td><td>fct_sessions</td></tr>
+          <tr><td>Ad Spend</td><td>SUM(cost_micros) / 1000000</td><td>date, campaign, device</td><td>Bar chart</td><td>fct_campaign_perf</td></tr>
+          <tr><td>ROAS</td><td>SUM(conversions_value) / SUM(cost_micros/1e6)</td><td>campaign, ad_group, date</td><td>Scatter (spend vs ROAS)</td><td>fct_campaign_perf</td></tr>
+          <tr><td>CPA</td><td>SUM(cost_micros/1e6) / SUM(conversions)</td><td>campaign, keyword</td><td>Table with conditional format</td><td>fct_campaign_perf</td></tr>
+          <tr><td>CTR by Campaign</td><td>SUM(clicks) / SUM(impressions)</td><td>campaign, ad_network_type</td><td>Bar chart</td><td>fct_campaign_perf</td></tr>
+          <tr><td>Impression Share</td><td>AVG(search_impression_share)</td><td>campaign, date</td><td>Line chart</td><td>fct_campaign_perf</td></tr>
+          <tr><td>Top Channels (sessions)</td><td>COUNT(*) GROUP BY source/medium</td><td>source, medium</td><td>Donut / treemap</td><td>fct_sessions</td></tr>
+          <tr><td>Sessions by Country</td><td>COUNT(*) GROUP BY geo.country</td><td>country, device</td><td>Choropleth map</td><td>fct_sessions</td></tr>
+          <tr><td>GA4 ↔ Ads Attribution</td><td>SUM(revenue), SUM(cost), ROAS</td><td>campaign, landing_page</td><td>Sankey / table</td><td>fct_attribution</td></tr>
+          <tr><td>Top Landing Pages</td><td>sessions, bounce_rate, revenue</td><td>page_location, source</td><td>Table (sortable)</td><td>fct_sessions</td></tr>
+          <tr><td>Quality Score vs CPA</td><td>quality_score, cost_per_conversion</td><td>keyword, ad_group</td><td>Scatter plot</td><td>fct_campaign_perf</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="callout callout--gold">
+      <strong>Databricks SQL Dashboard vs Tableau:</strong> Databricks SQL Dashboards are natively connected to your Unity Catalog and require zero connector setup — the right choice if your team already uses Databricks. Tableau needs a BigQuery connector (JDBC) or a Databricks partner connector; use it when non-technical stakeholders need self-service drag-and-drop.
+    </div>
+
+    <h3 class="h3-gap">Connecting Tableau to BigQuery</h3>
+    <div class="steps">
+      <div class="step"><div class="step__num">1</div><div class="step__body"><strong>Tableau Desktop → Connect → Google BigQuery.</strong> Sign in with the GCP account that has BigQuery Data Viewer on your project.</div></div>
+      <div class="step"><div class="step__num">2</div><div class="step__body"><strong>Select project → dataset → tables.</strong> Point at the mart layer (<code>mart.fct_sessions</code>, <code>mart.fct_campaign_perf</code>), not the raw GA4 export tables.</div></div>
+      <div class="step"><div class="step__num">3</div><div class="step__body"><strong>Define relationships</strong> in Tableau's data model: fct_sessions JOIN fct_campaign_perf on <code>gclid</code>; fct_sessions JOIN fct_events on <code>user_pseudo_id + session_id</code>.</div></div>
+      <div class="step"><div class="step__num">4</div><div class="step__body"><strong>Publish to Tableau Server / Cloud</strong> with an extract refresh schedule (daily at 06:00 after GA4 export lands).</div></div>
+    </div>
+
+    <div class="callout callout--grn" style="margin-top:28px">
+      <strong>Summary of what you now have:</strong> GA4 event-level data in BigQuery (native export, no cost), Google Ads campaign data via Data Transfer Service, a 4-table mart with GCLID-based attribution, Databricks Genie answering natural-language questions, and a 16-chart dashboard covering sessions, revenue, campaign performance, and attribution — all sourced from first-party data you already own.
+    </div>
+  </div>
+</section>
+
+<script>
+(function() {
+  const links = document.querySelectorAll('.nav-link');
+  const sections = Array.from(links).map(l => document.querySelector(l.getAttribute('href')));
+  function mark() {
+    const mid = window.scrollY + window.innerHeight * .35;
+    let active = sections[0];
+    sections.forEach(s => { if (s && s.offsetTop <= mid) active = s; });
+    links.forEach(l => l.classList.toggle('active', l.getAttribute('href') === '#' + active?.id));
+  }
+  window.addEventListener('scroll', mark, { passive: true });
+  mark();
+})();
+</script>
