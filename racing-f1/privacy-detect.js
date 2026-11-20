@@ -1,527 +1,476 @@
 /**
- * privacy-detect.js
- * Detects privacy browsers (Brave, Firefox strict, Safari ITP, DuckDuckGo, LibreWolf/Tor)
- * and tracks visits + interactions via first-party /api/collect proxy → Tealium EventStream.
+ * privacy-detect.js  — v3
  *
- * Strategy: same-origin sendBeacon — Brave Shields cannot block same-origin /api/collect.
- * No consent required — no PII collected, no cookies set.
+ * ONE Tealium EventStream call per browser session.
  *
- * Sources used for detection logic:
- *   https://github.com/brave/brave-browser/wiki/Fingerprinting-Protections
- *   https://brave.com/privacy-updates/4-fingerprinting-defenses-2.0/   (farbled API list)
- *   https://brave.com/privacy-updates/38-webgl-webgpu-fingerprinting-protections/  (v1.93 GPU)
- *   https://brave.com/privacy-updates/28-sunsetting-strict-fingerprinting-mode/   (Strict removed v1.64)
+ * Session strategy
+ * ───────────────────────────────────────────────────────────────────────────
+ * On first page load:
+ *   • Run all fingerprint probes.
+ *   • If a privacy browser is detected, fire ONE event (utag.link or sendBeacon).
+ *   • Write a session cookie  __pb_s=1  (no expiry = cleared when tab/browser closes).
+ *   • Write sessionStorage   __pb_v=<json>  (same lifetime, survives page navigations).
  *
- * Brave Standard mode farbles (adds per-session noise, NOT blank / NOT blocked):
- *   Canvas: toDataURL, toBlob, getImageData, measureText, isPointInPath
- *   WebGL:  all query params, readPixels, getExtension (extension list randomised per session)
- *           vendor+renderer → single generic string (v1.93+)
- *   WebGPU: adapter vendor/architecture/device → empty (v1.93+)
- *   Audio:  AudioBuffer.getChannelData, copyFromChannel; AnalyserNode.getByteTimeDomainData etc.
- *   Fonts:  system fonts restricted to common web-safe set
- *   Plugins: NavigatorPlugins.plugins farbled (fake entries)
- *   Devices: MediaDevices.enumerateDevices farbled (empty labels)
- *   Screen:  width/height/availWidth farbled per session
+ * On subsequent page loads in the same session:
+ *   • Cookie present  → skip all probes, skip beacon, just attach interaction listeners.
+ *   • Cookie absent but sessionStorage present → Forget Me wiped the cookie — that IS
+ *     a signal; fire once more with forget_me_confirmed:true.
+ *   • Both absent → new session, run full probes again.
  *
- * NOTE: Strict mode was removed in Brave v1.64 (Jan 2024). Only Standard remains.
+ * window.__pb  (single global variable)
+ * ───────────────────────────────────────────────────────────────────────────
+ *   window.__pb = {
+ *     detected:      boolean,
+ *     browser_name:  string,
+ *     shield_level:  string,
+ *     signals:       string[],   // blocked_vendors list
+ *     forget_me:     boolean,
+ *     payload:       object,     // full Tealium payload (also merged into utag_data)
+ *   }
+ *
+ * utag_data integration
+ * ───────────────────────────────────────────────────────────────────────────
+ *   • Merges __pb.payload into window.utag_data before firing.
+ *   • If window.utag is ready → utag.link(payload).
+ *   • If utag not yet ready   → waits up to 4 s for utag.link to appear.
+ *   • If utag never loads     → falls back to sendBeacon(/api/collect).
  */
 (async () => {
-  const COLLECT_URL = '/api/collect';
 
-  // ── Detect Forget Me / ephemeral session ─────────────────────────────────
-  // Brave "Forget me when I close" wipes all storage on tab close.
-  // Probe: write to localStorage and read back. Silently fails in private/ephemeral mode.
-  let forgetMe = false;
-  try {
-    const key = '__pb_probe__';
-    localStorage.setItem(key, '1');
-    forgetMe = localStorage.getItem(key) !== '1';
-    localStorage.removeItem(key);
-  } catch (_) {
-    forgetMe = true;
+  // ── Constants ─────────────────────────────────────────────────────────────
+  const COLLECT_URL  = '/api/collect';
+  const COOKIE_NAME  = '__pb_s';
+  const STORE_KEY    = '__pb_v';
+  const TEALIUM_ACCT = 'cognizant-sandbox';
+  const TEALIUM_PROF = 'cookieless-demo';
+  const TEALIUM_EVT  = 'privacy_browser_visit';
+
+  // ── Helpers ───────────────────────────────────────────────────────────────
+  const readCookie = (name) => {
+    const m = document.cookie.match(new RegExp('(?:^|;)\\s*' + name + '=([^;]*)'));
+    return m ? m[1] : null;
+  };
+
+  const setSessionCookie = () => {
+    // No expires → session cookie (cleared on tab/browser close, wiped by Forget Me)
+    document.cookie = `${COOKIE_NAME}=1; path=/; SameSite=Strict`;
+  };
+
+  const readStore = () => {
+    try { return JSON.parse(sessionStorage.getItem(STORE_KEY) || 'null'); } catch { return null; }
+  };
+
+  const writeStore = (obj) => {
+    try { sessionStorage.setItem(STORE_KEY, JSON.stringify(obj)); } catch {}
+  };
+
+  // ── Check session state ───────────────────────────────────────────────────
+  const cookiePresent = readCookie(COOKIE_NAME) === '1';
+  const storedData    = readStore();
+
+  // Already fired this session — just attach interaction listeners and exit probes.
+  if (cookiePresent && storedData) {
+    window.__pb = storedData;
+    attachInteractions();
+    return;
   }
 
-  const base = {
-    tealium_account:          'cognizant-sandbox',
-    tealium_profile:          'cookieless-demo',
-    tealium_event:            'privacy_browser_visit',
-    page_url:                 location.href,
-    page_path:                location.pathname,
-    page_title:               document.title,
-    referrer:                 document.referrer,
-    timestamp_iso:            new Date().toISOString(),
-    browser_name:             'unknown',
-    browser_engine:           navigator.userAgentData?.platform || '',
-    shields_active:           false,
-    blocked_vendors:          [],
-    user_agent:               navigator.userAgent,
-    forget_me_active:         forgetMe,
-    // fingerprint surface values (server analyses for jitter/spoofing over time)
-    hw_concurrency:           navigator.hardwareConcurrency || null,
-    device_memory:            navigator.deviceMemory || null,
-    screen_width:             screen.width,
-    screen_height:            screen.height,
-    color_depth:              screen.colorDepth,
-    timezone_offset:          new Date().getTimezoneOffset(),
+  // Cookie gone but storage present → Forget Me wiped cookie mid-session.
+  // Fire once more with the flag set.
+  const forgetMeConfirmed = !cookiePresent && storedData !== null;
+
+  // ── Detect Forget Me from storage probe ──────────────────────────────────
+  // localStorage write fails silently in Brave Forget Me mode.
+  let forgetMeProbe = false;
+  try {
+    const k = '__pb_p__';
+    localStorage.setItem(k, '1');
+    forgetMeProbe = localStorage.getItem(k) !== '1';
+    localStorage.removeItem(k);
+  } catch { forgetMeProbe = true; }
+
+  const forgetMe = forgetMeProbe || forgetMeConfirmed;
+
+  // ── Build result object (populated by probes below) ──────────────────────
+  const result = {
+    detected:       false,
+    browser_name:   'unknown',
+    shield_level:   null,
+    signals:        [],         // blocked_vendors
+    forget_me:      forgetMe,
+    payload:        null,       // set after probes complete
+  };
+
+  // ── Run all fingerprint probes ────────────────────────────────────────────
+  const signals    = result.signals;
+  const fp         = {
+    webgl_vendor:             null,
+    webgl_renderer:           null,
+    webgl_ext_count:          null,
+    webgpu_vendor:            '',
     audio_fp_sum:             null,
     battery_level:            null,
     perf_timer_precision_ms:  null,
-    brave_shield_level:       null,
-    fingerprint_signals_count: 0,
-    webgl_vendor:             null,
-    webgl_renderer:           null,
+    font_substitution_count:  0,
+    device_count:             null,
+    canvas_fp_length:         null,
+    screen_width:             screen.width,
+    screen_height:            screen.height,
   };
 
-  // ── 1. Brave API (definitive) ─────────────────────────────────────────────
+  let browserName = 'unknown';
+
+  // 1. Brave API ───────────────────────────────────────────────────────────
   if (navigator.brave) {
     try {
-      const isBrave = await navigator.brave.isBrave();
-      if (isBrave) {
-        base.browser_name   = 'Brave';
-        base.shields_active = true;
-        base.blocked_vendors.push('brave-api');
+      if (await navigator.brave.isBrave()) {
+        browserName = 'Brave';
+        signals.push('brave-api');
       }
-    } catch (_) {}
+    } catch {}
   }
 
-  // ── 2. DuckDuckGo ─────────────────────────────────────────────────────────
+  // 2. DuckDuckGo ──────────────────────────────────────────────────────────
   if (/DuckDuckGo/i.test(navigator.userAgent)) {
-    base.browser_name   = 'DuckDuckGo';
-    base.shields_active = true;
-    base.blocked_vendors.push('ddg-tracking-protection');
+    browserName = 'DuckDuckGo';
+    signals.push('ddg-shields');
   }
 
-  // ── 3. Canvas farbling (Brave Standard) ──────────────────────────────────
-  // Brave adds imperceptible per-session noise to toDataURL/getImageData.
-  // Key insight: same draw WITHIN one page load returns the SAME string in Brave
-  // (seed is per-session, not per-call), but the string differs across sessions.
-  //
-  // We detect farbling by drawing to two separate canvas elements with identical
-  // instructions and comparing. In real Chrome both are identical. In Brave they
-  // may differ slightly because separate canvas elements get independent farbling.
-  //
-  // Blank (<200 chars) = Tor/LibreWolf (canvas removed/zeroed).
-  // canvas1 !== canvas2 = Brave-style per-element noise.
+  // 3. Canvas farbling ─────────────────────────────────────────────────────
+  // Brave farbles per canvas element — two elements with same draw give
+  // different toDataURL output. Blank = Tor/LibreWolf (canvas removed).
   try {
     const drawCanvas = (seed) => {
       const c = document.createElement('canvas');
       c.width = 240; c.height = 60;
       const ctx = c.getContext('2d');
-      ctx.fillStyle = '#f60';
-      ctx.fillRect(0, 0, 240, 60);
-      ctx.fillStyle = '#069';
-      ctx.font = '14px sans-serif';
-      ctx.fillText(`Fingerprint probe ${seed}`, 4, 36);
+      ctx.fillStyle = '#f60'; ctx.fillRect(0, 0, 240, 60);
+      ctx.fillStyle = '#069'; ctx.font = '14px sans-serif';
+      ctx.fillText(`fp-probe-${seed}`, 4, 36);
       ctx.strokeStyle = 'rgba(102,204,0,0.8)';
-      ctx.beginPath();
-      ctx.arc(50, 30, 20, 0, Math.PI * 2);
-      ctx.stroke();
+      ctx.beginPath(); ctx.arc(50, 30, 20, 0, Math.PI * 2); ctx.stroke();
       return c.toDataURL('image/png');
     };
-
-    const r1 = drawCanvas('A');
-    const r2 = drawCanvas('B');
-
+    const r1 = drawCanvas('A'), r2 = drawCanvas('B');
+    fp.canvas_fp_length = r1.length;
     if (!r1 || r1.length < 200) {
-      base.shields_active = true;
-      base.blocked_vendors.push('canvas-removed');     // Tor/LibreWolf
-      if (base.browser_name === 'unknown') base.browser_name = 'LibreWolf/Tor';
+      signals.push('canvas-removed');
+      if (browserName === 'unknown') browserName = 'LibreWolf/Tor';
     } else if (r1 !== r2) {
-      // Different content on two independent canvases = per-element farbling = Brave
-      base.shields_active = true;
-      base.blocked_vendors.push('canvas-farbled');
-      if (base.browser_name === 'unknown') base.browser_name = 'Brave';
+      signals.push('canvas-farbled');       // per-element noise = Brave
+      if (browserName === 'unknown') browserName = 'Brave';
     }
-    base.canvas_fp_length = r1.length;
-  } catch (_) {
-    base.shields_active = true;
-    base.blocked_vendors.push('canvas-api-blocked');
-  }
+  } catch { signals.push('canvas-api-blocked'); }
 
-  // ── 4. WebGL — vendor/renderer string (generic since v1.93) ──────────────
-  // Real Chrome reports the actual GPU: "NVIDIA GeForce GTX…" or "Intel Iris…"
-  // Brave v1.93+: returns a single generic string for all users (de-identification).
-  // We detect this by checking if the renderer string is suspiciously short/generic.
-  //
-  // Also check: extension list is randomized per session in Brave v1.93+.
-  // We store the raw values for server-side cross-session analysis.
+  // 4. WebGL — vendor/renderer genericized + extension list (Brave v1.93+) ─
   try {
     const canvas = document.createElement('canvas');
     const gl = canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
     if (gl) {
       const ext = gl.getExtension('WEBGL_debug_renderer_info');
       if (!ext) {
-        // Extension missing entirely — older Brave or Firefox strict
-        base.shields_active = true;
-        base.blocked_vendors.push('webgl-debug-ext-missing');
+        signals.push('webgl-debug-ext-missing');
       } else {
         const vendor   = gl.getParameter(ext.UNMASKED_VENDOR_WEBGL) || '';
         const renderer = gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) || '';
-        base.webgl_vendor   = vendor;
-        base.webgl_renderer = renderer;
-
-        // Brave v1.93+ de-identifies: "Google Inc. (Intel)" → generic form
-        // Real GPU strings typically contain model names > 20 chars
-        const isGeneric = (
-          vendor   === 'Google Inc. (Intel)'   ||
-          vendor   === 'Google Inc. (NVIDIA)'  ||
-          vendor   === 'Google Inc. (AMD)'     ||
-          /^Google Inc\. \(\w+\)$/.test(vendor) ||
-          renderer.length < 15
-        );
-        if (isGeneric) {
-          base.shields_active = true;
-          base.blocked_vendors.push('webgl-vendor-genericized');
+        fp.webgl_vendor = vendor; fp.webgl_renderer = renderer;
+        // Brave v1.93+ returns "Google Inc. (Intel)" etc. — generic pattern
+        if (/^Google Inc\. \(\w+\)$/.test(vendor) || renderer.length < 15) {
+          signals.push('webgl-vendor-genericized');
         }
       }
-
-      // Extension list randomization (Brave v1.93+)
-      // We can't detect randomization in one session, but we can capture and
-      // forward the list for cross-session comparison server-side.
       const exts = gl.getSupportedExtensions() || [];
-      base.webgl_ext_count = exts.length;
-      // Brave randomizes the ORDER and inclusion — count drifts session to session.
-      // A very low count (<10) may indicate filtering.
-      if (exts.length < 10) {
-        base.shields_active = true;
-        base.blocked_vendors.push('webgl-extensions-filtered');
-      }
+      fp.webgl_ext_count = exts.length;
+      if (exts.length < 10) signals.push('webgl-extensions-filtered');
     }
-  } catch (_) {
-    base.shields_active = true;
-    base.blocked_vendors.push('webgl-blocked');
-  }
+  } catch { signals.push('webgl-blocked'); }
 
-  // ── 5. WebGPU (Brave v1.93 empties adapter descriptors) ──────────────────
-  // Real Chrome: navigator.gpu.requestAdapter() → adapter.info has vendor, architecture, device.
-  // Brave v1.93+: all three fields return empty strings.
+  // 5. WebGPU — adapter descriptors emptied (Brave v1.93+) ─────────────────
   if (navigator.gpu) {
     try {
       const adapter = await navigator.gpu.requestAdapter();
       if (adapter) {
         const info = await adapter.requestAdapterInfo();
-        const isEmpty = !info.vendor && !info.architecture && !info.device;
-        if (isEmpty) {
-          base.shields_active = true;
-          base.blocked_vendors.push('webgpu-adapter-emptied');
+        fp.webgpu_vendor = info.vendor || '';
+        if (!info.vendor && !info.architecture && !info.device) {
+          signals.push('webgpu-adapter-emptied');
         }
-        base.webgpu_vendor       = info.vendor || '';
-        base.webgpu_architecture = info.architecture || '';
       }
-    } catch (_) {
-      // WebGPU not supported — not a signal
-    }
+    } catch {}
   }
 
-  // ── 6. Audio farbling (AudioBuffer.getChannelData) ────────────────────────
-  // Brave farbles: AudioBuffer.getChannelData, AnalyserNode output methods.
-  // Farbling adds tiny per-session noise to audio buffer values.
-  //
-  // Detection: render an identical oscillator twice with separate OfflineAudioContexts.
-  // In real Chrome both sums are identical. In Brave they differ because each
-  // OfflineAudioContext gets an independent farbling seed.
+  // 6. Audio farbling — two separate OfflineAudioContext renders ────────────
+  // Brave farbles AudioBuffer.getChannelData per context instance.
   await (async () => {
     const render = async () => {
       const ctx = new OfflineAudioContext(1, 4096, 44100);
       const osc = ctx.createOscillator();
-      osc.type = 'triangle';
-      osc.frequency.value = 10000;
+      osc.type = 'triangle'; osc.frequency.value = 10000;
       const comp = ctx.createDynamicsCompressor();
-      comp.threshold.value = -50;
-      comp.knee.value = 40;
-      comp.ratio.value = 12;
-      comp.attack.value = 0;
-      comp.release.value = 0.25;
-      osc.connect(comp);
-      comp.connect(ctx.destination);
-      osc.start(0);
+      comp.threshold.value = -50; comp.knee.value = 40;
+      comp.ratio.value = 12; comp.attack.value = 0; comp.release.value = 0.25;
+      osc.connect(comp); comp.connect(ctx.destination); osc.start(0);
       const buf = await ctx.startRendering();
       const data = buf.getChannelData(0);
-      let sum = 0;
-      for (let i = 0; i < 100; i++) sum += Math.abs(data[i]);
+      let sum = 0; for (let i = 0; i < 100; i++) sum += Math.abs(data[i]);
       return sum;
     };
-
     try {
       const [s1, s2] = await Promise.all([render(), render()]);
-      base.audio_fp_sum = s1.toFixed(10);
+      fp.audio_fp_sum = s1.toFixed(10);
+      if (s1 === 0 && s2 === 0)                     signals.push('audio-output-zeroed');
+      else if (s1.toFixed(6) !== s2.toFixed(6))     signals.push('audio-farbled');
+    } catch { signals.push('audio-api-blocked'); }
+  })();
 
-      if (s1 === 0 && s2 === 0) {
-        // Audio output fully suppressed
-        base.shields_active = true;
-        base.blocked_vendors.push('audio-output-zeroed');
-      } else if (s1.toFixed(6) !== s2.toFixed(6)) {
-        // Different sums from identical renders = Brave audio farbling
-        base.shields_active = true;
-        base.blocked_vendors.push('audio-farbled');
-        if (base.browser_name === 'unknown') base.browser_name = 'Brave';
-      }
-    } catch (_) {
-      base.shields_active = true;
-      base.blocked_vendors.push('audio-api-blocked');
+  // 7. Font restriction (Brave Standard restricts to web-safe set) ──────────
+  try {
+    const probe = 'mmmmmmmmmmlli';
+    const c = document.createElement('canvas');
+    const ctx = c.getContext('2d');
+    ctx.font = '16px sans-serif';
+    const baseW = ctx.measureText(probe).width;
+    const testFonts = ['Arial Narrow', 'Calibri', 'Cambria', 'Trebuchet MS', 'Palatino Linotype'];
+    let substituted = 0;
+    for (const f of testFonts) {
+      ctx.font = `16px "${f}", sans-serif`;
+      if (Math.abs(ctx.measureText(probe).width - baseW) < 0.5) substituted++;
     }
-  })();
+    fp.font_substitution_count = substituted;
+    if (substituted >= 3) signals.push('fonts-restricted');
+  } catch {}
 
-  // ── 7. Font fingerprinting (Brave restricts to web-safe set) ─────────────
-  // Brave Standard: restricts visible fonts to a common set regardless of
-  // what's installed. We detect this by measuring text width — system fonts
-  // that are installed produce specific widths; Brave substitutes a common font
-  // causing the width to match the fallback, not the named font.
-  //
-  // Test: measure a string in a rare system font. If width matches fallback sans-serif
-  // it was substituted. Test with multiple fonts and count mismatches.
-  (() => {
-    try {
-      const probe = 'mmmmmmmmmmlli';
-      const c = document.createElement('canvas');
-      const ctx = c.getContext('2d');
-
-      ctx.font = `16px sans-serif`;
-      const baseWidth = ctx.measureText(probe).width;
-
-      // Fonts that exist on most Windows/Mac but Brave may substitute
-      const testFonts = ['Arial Narrow', 'Calibri', 'Cambria', 'Trebuchet MS', 'Palatino Linotype'];
-      let substituted = 0;
-      for (const f of testFonts) {
-        ctx.font = `16px "${f}", sans-serif`;
-        const w = ctx.measureText(probe).width;
-        if (Math.abs(w - baseWidth) < 0.5) substituted++;  // width identical to fallback
-      }
-
-      if (substituted >= 3) {
-        base.shields_active = true;
-        base.blocked_vendors.push('fonts-restricted');
-      }
-      base.font_substitution_count = substituted;
-    } catch (_) {}
-  })();
-
-  // ── 8. enumerateDevices farbling ─────────────────────────────────────────
-  // Brave farbles MediaDevices.enumerateDevices: device labels are empty,
-  // deviceIds are randomized per origin+session. Real Chrome returns real labels
-  // when permission was granted.
+  // 8. enumerateDevices farbled ─────────────────────────────────────────────
   if (navigator.mediaDevices && navigator.mediaDevices.enumerateDevices) {
     try {
       const devices = await navigator.mediaDevices.enumerateDevices();
-      const allLabelsEmpty = devices.length > 0 && devices.every(d => !d.label);
-      const allIdsGeneric  = devices.every(d => !d.deviceId || d.deviceId === '');
-      if (allLabelsEmpty || allIdsGeneric) {
-        base.shields_active = true;
-        base.blocked_vendors.push('enumerate-devices-farbled');
+      fp.device_count = devices.length;
+      if (devices.length > 0 && devices.every(d => !d.label)) {
+        signals.push('enumerate-devices-farbled');
       }
-      base.device_count = devices.length;
-    } catch (_) {}
+    } catch {}
   }
 
-  // ── 9. Battery API (Brave blocks entirely) ────────────────────────────────
-  // Battery Status API is disabled in Brave to prevent charge-level fingerprinting.
-  // navigator.getBattery is undefined. Most reliable single Brave signal.
+  // 9. Battery API blocked ───────────────────────────────────────────────────
   if (!navigator.getBattery) {
-    base.shields_active = true;
-    base.blocked_vendors.push('battery-api-blocked');
+    signals.push('battery-api-blocked');
   } else {
     try {
-      const battery = await navigator.getBattery();
-      base.battery_level = battery.level;
-    } catch (_) {
-      base.shields_active = true;
-      base.blocked_vendors.push('battery-api-blocked');
-    }
+      const b = await navigator.getBattery();
+      fp.battery_level = b.level;
+    } catch { signals.push('battery-api-blocked'); }
   }
 
-  // ── 10. WebRTC local IP masking ───────────────────────────────────────────
-  // Brave blocks STUN-based local IP leaks. Host ICE candidates with real IPs
-  // never fire — masked as 0.0.0.0 or mDNS addresses (xxxxx.local).
+  // 10. WebRTC local IP masked (mDNS or 0.0.0.0) ───────────────────────────
   await (async () => {
     try {
       const pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] });
       pc.createDataChannel('');
       await pc.setLocalDescription(await pc.createOffer());
-
       await new Promise((resolve) => {
-        const timer = setTimeout(() => { pc.close(); resolve(); }, 1500);
+        const t = setTimeout(() => { pc.close(); resolve(); }, 1500);
         pc.onicecandidate = (e) => {
           if (!e.candidate) return;
           const sdp = e.candidate.candidate;
           if (/typ host/.test(sdp)) {
-            // Brave masks host candidates: IP is 0.0.0.0 or ends in .local (mDNS)
-            const masked = /0\.0\.0\.0/.test(sdp) || /\.local /.test(sdp);
-            if (masked) {
-              base.shields_active = true;
-              base.blocked_vendors.push('webrtc-ip-masked');
+            if (/0\.0\.0\.0/.test(sdp) || /\.local /.test(sdp)) {
+              signals.push('webrtc-ip-masked');
             }
-            clearTimeout(timer);
-            pc.close();
-            resolve();
+            clearTimeout(t); pc.close(); resolve();
           }
         };
       });
-    } catch (_) {
-      base.shields_active = true;
-      base.blocked_vendors.push('webrtc-blocked');
-    }
+    } catch { signals.push('webrtc-blocked'); }
   })();
 
-  // ── 11. Performance timer precision ──────────────────────────────────────
-  // Brave: reduces performance.now() to 100μs resolution (minDelta ~0.1ms).
-  // Firefox ETP Strict: reduces to 1ms resolution.
-  // Real Chrome: sub-100μs (minDelta typically < 0.05ms).
+  // 11. Performance timer precision ─────────────────────────────────────────
+  // Brave: ~100μs; Firefox ETP Strict: ~1ms; Chrome: <50μs
   (() => {
-    const samples = [];
-    for (let i = 0; i < 100; i++) samples.push(performance.now());
-    let minDelta = Infinity;
-    for (let i = 1; i < samples.length; i++) {
-      const d = samples[i] - samples[i - 1];
-      if (d > 0 && d < minDelta) minDelta = d;
-    }
-    if (minDelta < Infinity) {
-      base.perf_timer_precision_ms = minDelta.toFixed(6);
-      if (minDelta >= 0.09) {   // 90μs threshold (Brave ~0.1ms, Firefox ≥1ms)
-        base.shields_active = true;
-        base.blocked_vendors.push(minDelta >= 1 ? 'perf-timer-1ms' : 'perf-timer-100us');
-      }
+    const s = []; for (let i = 0; i < 100; i++) s.push(performance.now());
+    let min = Infinity;
+    for (let i = 1; i < s.length; i++) { const d = s[i] - s[i-1]; if (d > 0 && d < min) min = d; }
+    if (min < Infinity) {
+      fp.perf_timer_precision_ms = min.toFixed(6);
+      if (min >= 0.09) signals.push(min >= 1 ? 'perf-timer-1ms' : 'perf-timer-100us');
     }
   })();
 
-  // ── 12. Screen farbling ───────────────────────────────────────────────────
-  // Brave Standard farbles screen.width/height/availWidth/availHeight per session.
-  // The values are rounded/shifted slightly. We detect values that don't match
-  // common physical screen resolutions (they're off by a few pixels).
-  // This is a soft signal — combine with others.
-  (() => {
-    const w = screen.width, h = screen.height;
-    // Common resolutions are multiples of 8/16. Brave offsets by 0–8 pixels.
-    if ((w % 8 !== 0 || h % 8 !== 0) && w > 800) {
-      base.shields_active = true;
-      base.blocked_vendors.push('screen-resolution-farbled');
-    }
-  })();
-
-  // ── 13. navigator.plugins farbling ───────────────────────────────────────
-  // Brave farbles navigator.plugins (returns fake entries). Real Chrome has
-  // 2–5 real entries (PDF viewer, Chrome PDF plugin).
-  // Brave returns 0 entries or fake ones with empty names.
-  (() => {
-    const plugins = Array.from(navigator.plugins || []);
-    if (plugins.length === 0) {
-      base.shields_active = true;
-      base.blocked_vendors.push('plugins-hidden');
-    } else {
-      const fakePlugins = plugins.filter(p => !p.name || p.name.length < 3);
-      if (fakePlugins.length > 0) {
-        base.shields_active = true;
-        base.blocked_vendors.push('plugins-farbled');
-      }
-    }
-  })();
-
-  // ── 14. navigator.keyboard blocked ───────────────────────────────────────
-  // Brave Shields blocks navigator.keyboard.getLayoutMap() to prevent
-  // keyboard-layout fingerprinting. The API exists but throws on call.
-  if (navigator.keyboard) {
-    try {
-      await navigator.keyboard.getLayoutMap();
-      // If it succeeds, keyboard fingerprinting is available — not Brave Shields
-    } catch (_) {
-      base.shields_active = true;
-      base.blocked_vendors.push('keyboard-layout-blocked');
-    }
-  } else {
-    // keyboard API absent entirely — may be Firefox or older Brave
-    base.blocked_vendors.push('keyboard-api-absent');
+  // 12. Screen farbling ─────────────────────────────────────────────────────
+  if (screen.width > 800 && (screen.width % 8 !== 0 || screen.height % 8 !== 0)) {
+    signals.push('screen-farbled');
   }
 
-  // ── 15. Safari ITP ────────────────────────────────────────────────────────
+  // 13. Plugins farbled/hidden ───────────────────────────────────────────────
+  const plugins = Array.from(navigator.plugins || []);
+  if (plugins.length === 0) {
+    signals.push('plugins-hidden');
+  } else if (plugins.some(p => !p.name || p.name.length < 3)) {
+    signals.push('plugins-farbled');
+  }
+
+  // 14. navigator.keyboard blocked ──────────────────────────────────────────
+  if (navigator.keyboard) {
+    try { await navigator.keyboard.getLayoutMap(); }
+    catch { signals.push('keyboard-layout-blocked'); }
+  }
+
+  // 15. Safari ITP ──────────────────────────────────────────────────────────
   if (/Safari/i.test(navigator.userAgent) && !/Chrome/i.test(navigator.userAgent)) {
-    base.browser_name = 'Safari';
+    browserName = 'Safari';
     if (document.hasStorageAccess) {
       try {
-        const hasAccess = await document.hasStorageAccess();
-        if (!hasAccess) {
-          base.shields_active = true;
-          base.blocked_vendors.push('safari-itp');
-        }
-      } catch (_) {}
+        if (!await document.hasStorageAccess()) signals.push('safari-itp');
+      } catch {}
     }
   }
 
-  // ── 16. Generic tracker-block probe (GA fetch) ───────────────────────────
-  // Shields/uBlock abort outbound tracker fetches. Skip if already confirmed.
-  if (!base.shields_active) {
+  // 16. Generic tracker-block probe ─────────────────────────────────────────
+  if (signals.length === 0) {
     try {
       const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), 300);
+      const t = setTimeout(() => ctrl.abort(), 300);
       await fetch(
         'https://www.google-analytics.com/collect?v=1&t=pageview&tid=UA-probe&cid=0',
         { method: 'GET', mode: 'no-cors', signal: ctrl.signal, cache: 'no-store' }
       );
-      clearTimeout(timer);
-    } catch (_) {
-      base.shields_active = true;
-      base.blocked_vendors.push('google-analytics');
-      if (base.browser_name === 'unknown') base.browser_name = 'privacy-browser';
+      clearTimeout(t);
+    } catch {
+      signals.push('google-analytics-blocked');
+      if (browserName === 'unknown') browserName = 'privacy-browser';
     }
   }
 
-  // ── 17. Forget Me escalation ──────────────────────────────────────────────
-  if (forgetMe && !base.shields_active) {
-    base.shields_active = true;
-    base.blocked_vendors.push('ephemeral-storage');
-    if (base.browser_name === 'unknown') base.browser_name = 'Brave-ForgetMe';
+  // 17. Forget Me escalation ─────────────────────────────────────────────────
+  if (forgetMe && signals.length === 0) {
+    signals.push('ephemeral-storage');
+    if (browserName === 'unknown') browserName = 'Brave-ForgetMe';
   }
 
-  // ── Classify Brave shield level ───────────────────────────────────────────
-  // After Strict was removed (v1.64, Jan 2024), only "Standard" exists.
-  // We classify richness by how many farbling signals we detected.
-  base.fingerprint_signals_count = base.blocked_vendors.length;
-  if (base.browser_name === 'Brave' || base.blocked_vendors.some(v =>
-    ['brave-api','canvas-farbled','webgl-vendor-genericized','audio-farbled',
-     'battery-api-blocked','webrtc-ip-masked','fonts-restricted'].includes(v)
-  )) {
-    const hasCanvasOrAudio = base.blocked_vendors.some(v => v.startsWith('canvas') || v.startsWith('audio'));
-    const hasWebGL         = base.blocked_vendors.some(v => v.startsWith('webgl'));
-    const hasForget        = forgetMe;
+  // ── Decide if detected ────────────────────────────────────────────────────
+  const detected = signals.length > 0;
+  if (!detected) {
+    window.__pb = { detected: false, signals: [], browser_name: 'unknown' };
+    return;
+  }
 
-    if (hasCanvasOrAudio && hasWebGL && hasForget) {
-      base.brave_shield_level = 'standard+forget-me';
-    } else if (hasCanvasOrAudio && hasWebGL) {
-      base.brave_shield_level = 'standard';
+  // ── Shield level ──────────────────────────────────────────────────────────
+  const hasCanvasOrAudio = signals.some(v => v.startsWith('canvas') || v.startsWith('audio'));
+  const hasWebGL         = signals.some(v => v.startsWith('webgl'));
+  let shieldLevel = 'partial';
+  if (hasCanvasOrAudio && hasWebGL && forgetMe) shieldLevel = 'standard+forget-me';
+  else if (hasCanvasOrAudio && hasWebGL)        shieldLevel = 'standard';
+  else if (signals.includes('brave-api'))       shieldLevel = 'standard';
+
+  // ── Build Tealium payload ─────────────────────────────────────────────────
+  const payload = {
+    tealium_account:          TEALIUM_ACCT,
+    tealium_profile:          TEALIUM_PROF,
+    tealium_event:            TEALIUM_EVT,
+    detection_method:         'client-side-js',
+    browser_name:             browserName,
+    shield_level:             shieldLevel,
+    shields_active:           true,
+    blocked_vendors:          signals,
+    forget_me_active:         forgetMe,
+    forget_me_confirmed:      forgetMeConfirmed,
+    page_url:                 location.href,
+    page_path:                location.pathname,
+    page_title:               document.title,
+    referrer:                 document.referrer,
+    timestamp_iso:            new Date().toISOString(),
+    user_agent:               navigator.userAgent,
+    hw_concurrency:           navigator.hardwareConcurrency || null,
+    device_memory:            navigator.deviceMemory || null,
+    fingerprint_signals_count: signals.length,
+    // fingerprint surface values
+    ...fp,
+  };
+
+  // ── Populate window.__pb (single global variable) ────────────────────────
+  result.detected     = true;
+  result.browser_name = browserName;
+  result.shield_level = shieldLevel;
+  result.signals      = signals;
+  result.forget_me    = forgetMe;
+  result.payload      = payload;
+  window.__pb         = result;
+
+  // ── Merge into utag_data if present ──────────────────────────────────────
+  // utag_data is the page-level data layer. Enriching it means any subsequent
+  // utag.link / utag.view call will carry privacy browser context automatically.
+  if (window.utag_data) {
+    Object.assign(window.utag_data, {
+      pb_detected:      'true',
+      pb_browser:       browserName,
+      pb_shield_level:  shieldLevel,
+      pb_forget_me:     String(forgetMe),
+      pb_signals:       signals.join(','),
+    });
+  }
+
+  // ── Fire ONE event via utag.link or sendBeacon ───────────────────────────
+  const fireEvent = () => {
+    if (window.utag && typeof window.utag.link === 'function') {
+      window.utag.link(payload);
     } else {
-      base.brave_shield_level = 'partial';  // some signals only
+      // utag not loaded — send directly via same-origin /api/collect
+      const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
+      navigator.sendBeacon ? navigator.sendBeacon(COLLECT_URL, blob) : (() => {
+        const xhr = new XMLHttpRequest();
+        xhr.open('POST', COLLECT_URL, false);
+        xhr.setRequestHeader('Content-Type', 'application/json');
+        xhr.send(JSON.stringify(payload));
+      })();
     }
+  };
+
+  if (window.utag) {
+    fireEvent();
+  } else {
+    // Wait up to 4 s for utag to load, then fall back to sendBeacon
+    let waited = 0;
+    const poll = setInterval(() => {
+      waited += 200;
+      if (window.utag || waited >= 4000) {
+        clearInterval(poll);
+        fireEvent();
+      }
+    }, 200);
   }
 
-  // ── Only proceed if privacy browser confirmed ─────────────────────────────
-  if (!base.shields_active && base.blocked_vendors.length === 0) return;
-
-  // ── Fire page-visit beacon ────────────────────────────────────────────────
-  function beacon(payload) {
-    const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
-    if (navigator.sendBeacon) {
-      navigator.sendBeacon(COLLECT_URL, blob);
-    } else {
-      const xhr = new XMLHttpRequest();
-      xhr.open('POST', COLLECT_URL, false);
-      xhr.setRequestHeader('Content-Type', 'application/json');
-      xhr.send(JSON.stringify(payload));
-    }
-  }
-
-  beacon(base);
+  // ── Set session flag — prevents re-firing on page navigations ────────────
+  setSessionCookie();
+  writeStore(result);
 
   // ── Interaction tracking ──────────────────────────────────────────────────
-  document.addEventListener('click', function (e) {
-    const el = e.target.closest('button, a, [data-track], [role="button"]');
-    if (!el) return;
-    beacon({
-      ...base,
-      tealium_event:     'privacy_browser_interaction',
-      interaction_type:  'click',
-      element_tag:       el.tagName.toLowerCase(),
-      element_text:      (el.innerText || el.getAttribute('aria-label') || '').trim().slice(0, 80),
-      element_href:      el.href || '',
-      element_id:        el.id || '',
-      timestamp_iso:     new Date().toISOString(),
-    });
-  }, { passive: true });
+  attachInteractions();
+
+  function attachInteractions() {
+    const data = window.__pb;
+    if (!data || !data.detected) return;
+
+    document.addEventListener('click', function (e) {
+      const el = e.target.closest('button, a, [data-track], [role="button"]');
+      if (!el) return;
+
+      const iPayload = {
+        ...(data.payload || {}),
+        tealium_event:    'privacy_browser_interaction',
+        interaction_type: 'click',
+        element_tag:      el.tagName.toLowerCase(),
+        element_text:     (el.innerText || el.getAttribute('aria-label') || '').trim().slice(0, 80),
+        element_href:     el.href || '',
+        element_id:       el.id || '',
+        timestamp_iso:    new Date().toISOString(),
+      };
+
+      if (window.utag && typeof window.utag.link === 'function') {
+        window.utag.link(iPayload);
+      } else {
+        const blob = new Blob([JSON.stringify(iPayload)], { type: 'application/json' });
+        navigator.sendBeacon && navigator.sendBeacon(COLLECT_URL, blob);
+      }
+    }, { passive: true });
+  }
+
 })();
