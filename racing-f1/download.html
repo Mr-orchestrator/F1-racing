@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
@@ -6,7 +6,7 @@
     <title>Download - Racing F1</title>
     <link rel="stylesheet" href="styles.css">
     <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;600;700;900&family=Rajdhani:wght@300;400;500;600;700&display=swap" rel="stylesheet">    <!-- Racing F1 First-Party Consent Banner -->
-    <script src="/consent.js" defer></script>
+    <script src="/consent.js?v=2" defer></script>
 
     <!-- Tealium Universal Tag -->
     <script type="text/javascript">
@@ -44,7 +44,7 @@
             flex-direction: column;
         }
 
-        /* â”€â”€ Header â”€â”€ */
+        /* ── Header ── */
         .header {
             background: rgba(10,10,10,0.95);
             border-bottom: 1px solid var(--border);
@@ -65,7 +65,7 @@
         .logo-text { font-family: 'Orbitron', sans-serif; font-size: 1.3rem; font-weight: 900; letter-spacing: 2px; color: var(--fg); text-decoration: none; }
         .logo-text .accent { color: var(--accent); }
 
-        /* â”€â”€ Hero â”€â”€ */
+        /* ── Hero ── */
         .dl-hero {
             background: linear-gradient(135deg, #0d0d0d 0%, #1a0000 50%, #0d0d0d 100%);
             border-bottom: 1px solid var(--border);
@@ -104,7 +104,7 @@
             margin: 0 auto;
         }
 
-        /* â”€â”€ Main card â”€â”€ */
+        /* ── Main card ── */
         .dl-section {
             flex: 1;
             padding: 60px 24px;
@@ -338,7 +338,7 @@
     <div class="dl-container">
 
         <div class="video-card">
-            <!-- Video preview â€” src will be set once hosted -->
+            <!-- Video preview — src will be set once hosted -->
             <div class="video-preview" id="previewWrap">
                 <video id="previewVideo" preload="metadata" poster="">
                     <source id="videoSource" src="" type="video/mp4">
@@ -376,7 +376,7 @@
             <div class="file-info">
                 <span>
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><polyline points="13 2 13 9 20 9"/></svg>
-                    64 MB Â· MP4
+                    64 MB · MP4
                 </span>
                 <span>
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
@@ -384,7 +384,7 @@
                 </span>
                 <span>
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
-                    1920Ã—1080 Â· H.264
+                    1920×1080 · H.264
                 </span>
             </div>
         </div>
@@ -394,7 +394,7 @@
             <div class="steps">
                 <div class="step">
                     <div class="step-num">1</div>
-                    <p><strong>Click "Download MP4"</strong> â€” your browser will start saving the file directly to your Downloads folder.</p>
+                    <p><strong>Click "Download MP4"</strong> — your browser will start saving the file directly to your Downloads folder.</p>
                 </div>
                 <div class="step">
                     <div class="step-num">2</div>
@@ -402,7 +402,7 @@
                 </div>
                 <div class="step">
                     <div class="step-num">3</div>
-                    <p><strong>Having trouble?</strong> Right-click "Download MP4" and choose <strong>Save link asâ€¦</strong> to pick your save location.</p>
+                    <p><strong>Having trouble?</strong> Right-click "Download MP4" and choose <strong>Save link as…</strong> to pick your save location.</p>
                 </div>
             </div>
         </div>
@@ -411,14 +411,14 @@
 </section>
 
 <footer class="footer">
-    <p>&copy; 2026 Racing F1. <a href="privacy.html">Privacy Policy</a> Â· <a href="terms.html">Terms</a></p>
+    <p>&copy; 2026 Racing F1. <a href="privacy.html">Privacy Policy</a> · <a href="terms.html">Terms</a></p>
 </footer>
 
 <script>
-    // â”€â”€ Set your hosted video URL here once uploaded â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+    // ── Set your hosted video URL here once uploaded ──────────────────────────
     var VIDEO_URL = '';        // e.g. 'https://drive.google.com/uc?export=download&id=FILE_ID'
     var GDRIVE_URL = '';       // e.g. 'https://drive.google.com/file/d/FILE_ID/view'
-    // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+    // ─────────────────────────────────────────────────────────────────────────
 
     (function () {
         var src = document.getElementById('videoSource');
@@ -430,7 +430,7 @@
             btnDirect.href = VIDEO_URL;
             document.getElementById('previewVideo').load();
         } else {
-            // Placeholder state â€” no URL set yet
+            // Placeholder state — no URL set yet
             btnDirect.style.opacity = '0.4';
             btnDirect.style.pointerEvents = 'none';
             btnDirect.title = 'Video link coming soon';

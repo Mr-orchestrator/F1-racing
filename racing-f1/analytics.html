@@ -361,11 +361,11 @@ pre {
       AI Analytics Stack — Build Guide
     </div>
     <h2>Enterprise Digital Intelligence Platform</h2>
-    <p class="lead">A technical architecture guide for a two-module enterprise platform: <strong>Module A — Marketing Performance Intelligence</strong> (GA4 + Google Ads) and <strong>Module B — SEO &amp; AI Crawler Intelligence</strong> (Cloudflare + Search Console). Both modules share a governed BigQuery ODP and optional Databricks Genie AI querying layer.</p>
+    <p class="lead">Build guide for a two-module platform: <strong>Module A — Marketing Performance</strong> (GA4 + Google Ads) and <strong>Module B — SEO &amp; AI Crawler Intelligence</strong> (Cloudflare + Search Console). Both modules write to the same BigQuery ODP, with Databricks Genie as an optional querying layer on top.</p>
     <span class="source">Source: GA4 BigQuery Export docs · Google Ads API docs · Cloudflare Logpush docs · Search Console API docs · Databricks Genie docs — verified Nov 2026. Capabilities marked ⚠️ are plan-dependent and require validation.</span>
 
     <div class="callout callout--blue" style="margin-bottom:0">
-      <strong>Two modules, one platform.</strong> Module A answers: which campaigns drove revenue, which landing pages convert paid traffic, what is our true ROAS. Module B answers: which pages are crawled by Googlebot and AI bots, which are indexed, where are HTTP errors blocking visibility, which pages have high crawl volume but low organic sessions. Cross-module analysis (e.g. pages with zero Googlebot activity that also have paid spend) is enabled through the shared BigQuery ODP.
+      <strong>Two modules, one warehouse.</strong> Module A: which campaigns drove revenue, which landing pages convert paid traffic, what the actual ROAS is. Module B: which pages Googlebot and AI bots are crawling, which are indexed, where HTTP errors are blocking visibility, which pages get heavy crawl traffic but no organic sessions. Both modules live in the same BigQuery ODP, so you can cross them — e.g. pages with zero Googlebot activity that still have paid spend.
     </div>
 
     <div class="hero-cards">
@@ -387,7 +387,7 @@ pre {
       <div class="hcard hcard--grn">
         <div class="hcard__label">BigQuery ODP</div>
         <div class="hcard__val">5 Tables</div>
-        <div class="hcard__desc">Unified mart — GA4, Ads, and Cloudflare as one queryable source of truth.</div>
+        <div class="hcard__desc">GA4, Ads, and Cloudflare in one place — query any combination in BigQuery.</div>
       </div>
       <div class="hcard hcard--purp">
         <div class="hcard__label">Genie AI</div>
@@ -714,10 +714,10 @@ pre {
   <div class="wrap">
     <div class="eyebrow"><div class="eyebrow-line" style="background:var(--gold)"></div>04 — Cloudflare Logs → ODP</div>
     <h2>Cloudflare Data — Why It's the Third Source and How to Load It</h2>
-    <p class="lead">GA4 fires JavaScript — it misses bots, crawlers, cached CDN hits, server errors, and any user with JS disabled. Cloudflare sees <strong>every HTTP request</strong> before GA4 knows it exists. Loading cleaned Cloudflare logs into the ODP gives you the full picture GA4 alone cannot provide.</p>
+    <p class="lead">GA4 fires JavaScript — it misses bots, crawlers, cached CDN hits, server errors, and any user who blocked JS. Cloudflare logs <strong>every HTTP request</strong>, including all of those. That's why it's the third source.</p>
 
     <div class="callout callout--gold">
-      <strong>What Cloudflare sees that GA4 misses:</strong> Bot traffic, Googlebot crawls, CDN cache hits (HIT vs MISS ratio), 4xx/5xx error rates per URL, true bandwidth consumed per page, Worker CPU time, and visitors who blocked JavaScript tracking entirely. These signals are critical for performance, SEO health, and infrastructure cost attribution.
+      <strong>What GA4 never sees:</strong> Bot traffic and Googlebot crawls. CDN cache hits (HIT vs MISS). 4xx/5xx error rates per URL. Actual bandwidth consumed per page. Worker CPU time. Visitors who blocked JavaScript tracking entirely.
     </div>
 
     <h3>What Cloudflare data tells you that GA4 cannot</h3>
@@ -891,7 +891,7 @@ cf_agg <span class="kw">AS</span> (
     </div>
 
     <div class="callout callout--gold">
-      <strong>What this joined view unlocks:</strong> Pages where <code>search_bot_requests &gt; 0</code> but <code>sessions = 0</code> → crawled but not driving human traffic (indexing or relevance issue). Pages with high <code>total_requests</code> but near-zero <code>human_requests</code> → bot inflation not visible in GA4. Pages with <code>avg_ttfb_ms &gt; 500</code> → origin is slow regardless of cache. Pages with low <code>cache_hit_rate</code> → costly origin load on every request. <strong>Note:</strong> a crawler visit is evidence of crawl activity only — it does not confirm indexing, model training, or AI citation.
+      <strong>What to look for in this joined view:</strong> <code>search_bot_requests &gt; 0</code> but <code>sessions = 0</code> → crawled but not sending human traffic. High <code>total_requests</code> with near-zero <code>human_requests</code> → bot traffic GA4 never saw. <code>avg_ttfb_ms &gt; 500</code> → the origin is slow whether or not the cache helped. Low <code>cache_hit_rate</code> → origin is absorbing requests that should be cached. <strong>Note:</strong> a crawler hit confirms the bot visited — it does not confirm indexing, model training, or AI citation.
     </div>
   </div>
 </section>
@@ -900,8 +900,8 @@ cf_agg <span class="kw">AS</span> (
 <section id="bq-model" class="section">
   <div class="wrap">
     <div class="eyebrow"><div class="eyebrow-line" style="background:var(--grn)"></div>05 — BigQuery ODP Data Model</div>
-    <h2>Unified ODP — 5 Core Tables (GA4 + Ads + Cloudflare)</h2>
-    <p class="lead">Build a mart layer on top of the raw GA4 export, Ads transfer, and cleaned Cloudflare logs. These five tables are the single source of truth — the ODP — that feeds Databricks Genie and all dashboards.</p>
+    <h2>BigQuery ODP — 5 Core Tables (GA4 + Ads + Cloudflare)</h2>
+    <p class="lead">Build a curated layer on top of the raw GA4 export, Ads transfer, and cleaned Cloudflare logs. These five tables are what every dashboard and Genie query reads from.</p>
 
     <div class="tbl-wrap">
       <table>
@@ -1037,8 +1037,8 @@ purchases <span class="kw">AS</span> (
 <section id="gsc-setup" class="section">
   <div class="wrap">
     <div class="eyebrow"><div class="eyebrow-line" style="background:var(--grn)"></div>Module B — Search Console</div>
-    <h2>Google Search Console — The Missing SEO Source</h2>
-    <p class="lead">Search Console is a mandatory addition to any SEO intelligence architecture. Cloudflare tells you what <em>requested</em> your pages; Search Console tells you what <em>Google reports as indexed</em> and what organic performance those pages achieve. Without it, you have crawler activity with no indexing or ranking context.</p>
+    <h2>Google Search Console — What Cloudflare Alone Cannot Tell You</h2>
+    <p class="lead">Cloudflare tells you what <em>requested</em> your pages. Search Console tells you what <em>Google actually indexed</em> and how those pages rank organically. Without it, you have crawler traffic counts but no indexing status, no position data, and no way to tell whether Googlebot's visits resulted in anything.</p>
 
     <div class="callout callout--grn">
       <strong>Important scope limitation:</strong> Search Console describes Google's view only. It does not provide indexing status for Bing, DuckDuckGo, or any other search engine. "Not indexed in GSC" means Google has not indexed it — it may still appear in other engines.
@@ -1131,10 +1131,10 @@ purchases <span class="kw">AS</span> (
   <div class="wrap">
     <div class="eyebrow"><div class="eyebrow-line" style="background:var(--purp)"></div>Phase 4 — Databricks Genie AI (Optional)</div>
     <h2>Databricks Genie — When to Add It and How</h2>
-    <p class="lead">Databricks Genie adds natural-language querying over your ODP. It is <strong>not required for Phase 1–3</strong>. If Tableau and BigQuery already answer your reporting needs, introduce Genie only when business users genuinely need ad-hoc, conversational data exploration without writing SQL.</p>
+    <p class="lead">Databricks Genie lets business users ask questions in plain English and get SQL-backed answers. It is <strong>not required for Phases 1–3</strong>. If Tableau and BigQuery already cover your reporting, only add Genie when non-technical users need to query data themselves without filing requests to the data team.</p>
 
     <div class="callout callout--purp">
-      <strong>Recommended phasing:</strong> Phase 1–2: BigQuery + Looker Studio (free, fast to implement). Phase 3: Tableau for executive dashboards. Phase 4: Databricks Genie for natural-language self-service. Each phase has standalone value. Do not delay Phase 1 waiting for Phase 4 to be scoped.
+      <strong>Suggested sequence:</strong> Phase 1–2: BigQuery + Looker Studio (free, works immediately). Phase 3: Tableau for exec dashboards. Phase 4: Databricks Genie once non-technical self-service becomes a real bottleneck. Each phase delivers value on its own. Don't hold up Phase 1 waiting for Phase 4 to be scoped or budgeted.
     </div>
 
     <h3>Setup — connecting BigQuery to Databricks</h3>

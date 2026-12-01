@@ -1,0 +1,558 @@
+
+<title>Full-Funnel Datalayer Diff Report — Racing F1</title>
+<style>
+  :root {
+    --bg:         #09111F;
+    --surface:    #111D32;
+    --card:       #172035;
+    --border:     #1E2E4A;
+    --section-bg: #0C1628;
+    --text:       #DDE4F0;
+    --muted:      #6B7FA0;
+    --faint:      #3A4D6A;
+    --pass:       #1FD188;
+    --pass-bg:    rgba(31,209,136,.09);
+    --fail:       #F0556A;
+    --fail-bg:    rgba(240,85,106,.09);
+    --warn:       #F5A623;
+    --accent:     #4C91FF;
+    --mono:       'JetBrains Mono','Fira Code','Cascadia Code','Consolas',monospace;
+    --sans:       -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+    --step-1: #7C5CFC; --step-2: #3B82F6; --step-3a: #06B6D4;
+    --step-3b:#10B981; --step-4: #F59E0B; --step-5: #F97316; --step-6: #EF4444;
+  }
+  @media (prefers-color-scheme: light) {
+    :root {
+      --bg:#EEF2FA; --surface:#FFFFFF; --card:#FFFFFF; --border:#D0D9EE;
+      --section-bg:#E8EDF8; --text:#0F1B35; --muted:#5A6B90; --faint:#B0BEDC;
+      --pass:#0D9B68; --pass-bg:rgba(13,155,104,.08); --fail:#CC3347; --fail-bg:rgba(204,51,71,.08);
+      --warn:#B87000; --accent:#1D63D8;
+    }
+  }
+  :root[data-theme="dark"]{
+    --bg:#09111F;--surface:#111D32;--card:#172035;--border:#1E2E4A;--section-bg:#0C1628;
+    --text:#DDE4F0;--muted:#6B7FA0;--faint:#3A4D6A;
+    --pass:#1FD188;--pass-bg:rgba(31,209,136,.09);--fail:#F0556A;--fail-bg:rgba(240,85,106,.09);
+    --warn:#F5A623;--accent:#4C91FF;
+  }
+  :root[data-theme="light"]{
+    --bg:#EEF2FA;--surface:#FFFFFF;--card:#FFFFFF;--border:#D0D9EE;--section-bg:#E8EDF8;
+    --text:#0F1B35;--muted:#5A6B90;--faint:#B0BEDC;
+    --pass:#0D9B68;--pass-bg:rgba(13,155,104,.08);--fail:#CC3347;--fail-bg:rgba(204,51,71,.08);
+    --warn:#B87000;--accent:#1D63D8;
+  }
+
+  *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+  body{background:var(--bg);color:var(--text);font-family:var(--sans);font-size:13px;
+    line-height:1.5;min-height:100vh;padding:22px 18px 48px;}
+
+  /* ── Header ── */
+  .hdr{display:flex;align-items:center;gap:12px;margin-bottom:18px;flex-wrap:wrap;}
+  .hdr-logo{
+    font-family:var(--mono);font-size:11px;color:var(--muted);
+    background:var(--card);border:1px solid var(--border);
+    border-radius:5px;padding:4px 10px;display:flex;align-items:center;gap:7px;
+  }
+  .hdr-logo .dot{width:7px;height:7px;border-radius:50%;background:var(--pass);
+    box-shadow:0 0 8px var(--pass);animation:pulse 2.5s ease-in-out infinite;}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+  .hdr h1{font-size:16px;font-weight:600;letter-spacing:-.015em;}
+  .hdr-right{margin-left:auto;display:flex;align-items:center;gap:8px;}
+  .run-ts{font-size:10px;color:var(--muted);font-family:var(--mono);}
+
+  /* ── Summary strip ── */
+  .summary{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:16px;}
+  .stat{background:var(--card);border:1px solid var(--border);border-radius:8px;padding:13px 15px;}
+  .stat .lbl{font-size:9px;text-transform:uppercase;letter-spacing:.09em;color:var(--muted);margin-bottom:5px;}
+  .stat .val{font-family:var(--mono);font-size:24px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1;}
+  .stat .sub{font-size:10px;color:var(--muted);margin-top:3px;}
+  .stat.s-pass .val{color:var(--pass);}
+  .stat.s-fail .val{color:var(--fail);}
+  .stat.s-rate .val{color:var(--accent);}
+
+  /* ── Progress ── */
+  .prog-row{display:flex;align-items:center;gap:12px;margin-bottom:16px;
+    background:var(--card);border:1px solid var(--border);border-radius:7px;padding:11px 14px;}
+  .prog-lbl{font-size:10px;color:var(--muted);white-space:nowrap;}
+  .prog-bar{flex:1;height:7px;background:var(--section-bg);border-radius:4px;overflow:hidden;}
+  .prog-fill{height:100%;border-radius:4px;background:linear-gradient(90deg,var(--pass) 0%,#1EE9A0 100%);transition:width .8s ease;}
+  .prog-pct{font-family:var(--mono);font-size:12px;font-weight:700;color:var(--pass);white-space:nowrap;}
+
+  /* ── Funnel steps nav ── */
+  .funnel-nav{display:flex;gap:0;margin-bottom:0;overflow-x:auto;
+    border-bottom:1px solid var(--border);padding-bottom:0;scrollbar-width:none;}
+  .funnel-nav::-webkit-scrollbar{display:none;}
+  .step-tab{
+    display:flex;flex-direction:column;align-items:flex-start;
+    padding:8px 14px 9px;cursor:pointer;border:1px solid transparent;
+    border-bottom:none;border-radius:7px 7px 0 0;background:none;
+    position:relative;bottom:-1px;transition:all .15s;white-space:nowrap;
+    min-width:120px;
+  }
+  .step-tab:hover{background:var(--section-bg);}
+  .step-tab.active{background:var(--surface);border-color:var(--border);border-bottom-color:var(--surface);}
+  .step-tab .step-num{font-size:9px;font-family:var(--mono);margin-bottom:2px;opacity:.7;}
+  .step-tab .step-name{font-size:11px;font-weight:500;color:var(--text);}
+  .step-tab .step-score{
+    font-size:9px;font-family:var(--mono);font-weight:700;margin-top:2px;
+    padding:1px 5px;border-radius:3px;
+  }
+  .step-tab .step-score.all-p{background:var(--pass-bg);color:var(--pass);}
+  .step-tab .step-score.has-f{background:var(--fail-bg);color:var(--fail);}
+  .step-tab .step-indicator{
+    position:absolute;top:0;left:0;right:0;height:2px;border-radius:7px 7px 0 0;
+  }
+
+  /* ── Panel ── */
+  .panel{display:none;}
+  .panel.active{display:block;}
+  .table-wrap{background:var(--surface);border:1px solid var(--border);border-top:none;
+    border-radius:0 0 10px 10px;overflow-x:auto;}
+  table{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:11px;}
+  thead th{
+    padding:9px 13px;text-align:left;font-size:9px;text-transform:uppercase;
+    letter-spacing:.07em;color:var(--muted);background:var(--section-bg);
+    border-bottom:1px solid var(--border);white-space:nowrap;
+    position:sticky;top:0;z-index:10;
+  }
+  thead th:first-child{width:32px;text-align:center;}
+  th.c-p{width:32%;}
+  th.c-l{width:11%;}
+  th.c-e{width:22%;}
+  th.c-a{width:22%;}
+  th.c-s{width:9%;text-align:center;}
+
+  tr.sec-row td{
+    background:var(--section-bg);border-top:1px solid var(--border);
+    border-bottom:1px solid var(--border);padding:6px 13px;
+    font-size:9px;font-family:var(--sans);text-transform:uppercase;
+    letter-spacing:.09em;color:var(--accent);font-weight:600;
+  }
+  tr.sec-row td:first-child{color:var(--faint);text-align:center;}
+
+  tr.dr td{padding:7.5px 13px;border-bottom:1px solid rgba(255,255,255,.035);vertical-align:middle;}
+  @media(prefers-color-scheme:light){tr.dr td{border-bottom-color:rgba(0,0,0,.05);}}
+  :root[data-theme="light"] tr.dr td{border-bottom-color:rgba(0,0,0,.05);}
+  tr.dr:last-child td{border-bottom:none;}
+  tr.dr:hover td{background:rgba(76,145,255,.04);}
+  tr.fail-row{background:var(--fail-bg);}
+
+  td.c-n{text-align:center;color:var(--muted);font-size:9px;user-select:none;}
+  td.c-p{color:var(--text);word-break:break-all;}
+  td.c-l{color:var(--muted);font-size:10px;}
+  td.c-e{color:var(--muted);}
+  td.c-a{color:var(--muted);}
+  tr.pass-row td.c-a{color:var(--pass);}
+  tr.fail-row td.c-a{color:var(--fail);}
+  td.c-s{text-align:center;}
+
+  .pill{display:inline-flex;align-items:center;gap:3px;font-size:8px;font-weight:700;
+    letter-spacing:.06em;padding:2px 7px;border-radius:20px;text-transform:uppercase;
+    font-family:var(--sans);}
+  .pill::before{content:'';width:4px;height:4px;border-radius:50%;background:currentColor;}
+  .pill.p{background:var(--pass-bg);color:var(--pass);}
+  .pill.f{background:var(--fail-bg);color:var(--fail);}
+
+  /* ── Toolbar ── */
+  .toolbar{display:flex;justify-content:flex-end;margin-bottom:8px;}
+  .btn{background:var(--card);border:1px solid var(--border);color:var(--muted);
+    font-size:11px;font-family:var(--sans);padding:5px 12px;border-radius:5px;
+    cursor:pointer;display:inline-flex;align-items:center;gap:5px;transition:all .15s;}
+  .btn:hover{color:var(--text);border-color:var(--accent);}
+
+  .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);}
+</style>
+
+<h2 class="sr-only">Full-Funnel Datalayer Diff Validation Report — Racing F1. All Adobe Analytics events from Homepage through Purchase validated against actual ACDL and XDM values.</h2>
+
+<div class="hdr">
+  <div class="hdr-logo"><span class="dot"></span>datalayer-diff-validator · full funnel</div>
+  <h1>Datalayer Diff Report</h1>
+  <div class="hdr-right">
+    <span class="run-ts" id="ts-label"></span>
+  </div>
+</div>
+
+<div class="summary">
+  <div class="stat s-pass">
+    <div class="lbl">Passed</div>
+    <div class="val" id="s-pass">—</div>
+    <div class="sub">parameters matched</div>
+  </div>
+  <div class="stat s-fail">
+    <div class="lbl">Failed</div>
+    <div class="val" id="s-fail">—</div>
+    <div class="sub">mismatches</div>
+  </div>
+  <div class="stat s-rate">
+    <div class="lbl">Pass rate</div>
+    <div class="val" id="s-rate">—</div>
+    <div class="sub">across 7 event types</div>
+  </div>
+  <div class="stat">
+    <div class="lbl">Total checks</div>
+    <div class="val" id="s-total">—</div>
+    <div class="sub" id="s-breakdown">loading…</div>
+  </div>
+</div>
+
+<div class="prog-row">
+  <span class="prog-lbl">Overall pass rate</span>
+  <div class="prog-bar"><div class="prog-fill" id="prog" style="width:0%"></div></div>
+  <span class="prog-pct" id="prog-pct">—</span>
+</div>
+
+<div class="toolbar">
+  <button class="btn" onclick="exportCSV()">
+    <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
+      <path d="M6 1v6M3.5 5 6 7.5 8.5 5M1 9h10v1a1 1 0 0 1-1 1H2a1 1 0 0 1-1-1V9z"
+        stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>Export CSV
+  </button>
+</div>
+
+<div class="funnel-nav" id="tabs"></div>
+<div id="panels"></div>
+
+<script>
+// ── Colour per step ───────────────────────────────────────────────────────────
+const STEP_COLORS = ['#7C5CFC','#3B82F6','#06B6D4','#10B981','#F59E0B','#F97316','#EF4444'];
+
+// ── Row builder ──────────────────────────────────────────────────────────────
+const R = (param, layer, exp, act, pass) =>
+  ({ param, layer, exp: String(exp), act: String(act), pass: pass !== false });
+
+// ─────────────────────────────────────────────────────────────────────────────
+// ALL FUNNEL DATA  (actual values from inspector run 2026-07-08)
+// ─────────────────────────────────────────────────────────────────────────────
+const STEPS = [
+
+  // ── STEP 1 ─────────────────────────────────────────────────────────────
+  {
+    id: 'homepage', label: 'Homepage', event: 'web.webpagedetails.pageViews',
+    rows: [
+      { section: 'gridboxLayer.page — Page Identity' },
+      R('page.pageInfo.pageID',                  'gridboxLayer','HOME',                                   'HOME'),
+      R('page.pageInfo.pageName',                'gridboxLayer','Racing F1 - Premium Motorsport Shop',    'Racing F1 - Premium Motorsport Shop'),
+      R('page.pageInfo.pageURL',                 'gridboxLayer','https://racing-f1-rho.vercel.app/',      'https://racing-f1-rho.vercel.app/'),
+      R('page.pageInfo.language',                'gridboxLayer','en-US',                                  'en-US'),
+      R('page.pageInfo.sysEnv',                  'gridboxLayer','desktop',                                'desktop'),
+      R('page.category.primaryCategory',         'gridboxLayer','general',                                'general'),
+      R('page.category.pageType',                'gridboxLayer','home',                                   'home'),
+
+      { section: 'ACDL push — "PageView" attributes' },
+      R('acdl.event',                            'ACDL',        'PageView',                              'PageView'),
+      R('acdl.page_name',                        'ACDL',        'Racing F1 - Premium Motorsport Shop',   'Racing F1 - Premium Motorsport Shop'),
+      R('acdl.page_type',                        'ACDL',        'home',                                  'home'),
+      R('acdl.page_category',                    'ACDL',        'general',                               'general'),
+      R('acdl.page_url',                         'ACDL',        'https://racing-f1-rho.vercel.app/',     'https://racing-f1-rho.vercel.app/'),
+      R('acdl.page_path',                        'ACDL',        '/',                                     '/'),
+      R('acdl.device_type',                      'ACDL',        'desktop',                               'desktop'),
+
+      { section: 'Adobe Edge XDM — web.webpagedetails.pageViews' },
+      R('xdm.eventType',                         'XDM',         'web.webpagedetails.pageViews',          'web.webpagedetails.pageViews'),
+      R('xdm.web.webPageDetails.URL',            'XDM',         'https://racing-f1-rho.vercel.app/',     'https://racing-f1-rho.vercel.app/'),
+      R('xdm.web.webPageDetails.name',           'XDM',         'Racing F1 - Premium Motorsport Shop',   'Racing F1 - Premium Motorsport Shop'),
+      R('xdm.web.webPageDetails.pageViews.value','XDM',         '1',                                     '1'),
+    ]
+  },
+
+  // ── STEP 2 ─────────────────────────────────────────────────────────────
+  {
+    id: 'merchandise', label: 'Merchandise', event: 'web.webpagedetails.pageViews',
+    rows: [
+      { section: 'gridboxLayer.page — Page Identity' },
+      R('page.pageInfo.pageID',                  'gridboxLayer','MERCHANDISE',                            'MERCHANDISE'),
+      R('page.pageInfo.pageName',                'gridboxLayer','Merchandise - Racing F1',                'Merchandise - Racing F1'),
+      R('page.pageInfo.pageURL',                 'gridboxLayer','https://racing-f1-rho.vercel.app/merchandise','https://racing-f1-rho.vercel.app/merchandise'),
+      R('page.category.primaryCategory',         'gridboxLayer','shop',                                   'shop'),
+      R('page.category.pageType',                'gridboxLayer','merchandise',                            'merchandise'),
+
+      { section: 'ACDL push — "PageView" attributes' },
+      R('acdl.event',                            'ACDL',        'PageView',                              'PageView'),
+      R('acdl.page_name',                        'ACDL',        'Merchandise - Racing F1',               'Merchandise - Racing F1'),
+      R('acdl.page_type',                        'ACDL',        'merchandise',                           'merchandise'),
+      R('acdl.page_category',                    'ACDL',        'shop',                                  'shop'),
+      R('acdl.page_url',                         'ACDL',        'https://racing-f1-rho.vercel.app/merchandise','https://racing-f1-rho.vercel.app/merchandise'),
+      R('acdl.page_path',                        'ACDL',        '/merchandise',                          '/merchandise'),
+
+      { section: 'Adobe Edge XDM — web.webpagedetails.pageViews' },
+      R('xdm.eventType',                         'XDM',         'web.webpagedetails.pageViews',          'web.webpagedetails.pageViews'),
+      R('xdm.web.webPageDetails.URL',            'XDM',         'https://racing-f1-rho.vercel.app/merchandise','https://racing-f1-rho.vercel.app/merchandise'),
+      R('xdm.web.webPageDetails.name',           'XDM',         'Merchandise - Racing F1',               'Merchandise - Racing F1'),
+      R('xdm.web.webPageDetails.pageViews.value','XDM',         '1',                                     '1'),
+    ]
+  },
+
+  // ── STEP 3a ────────────────────────────────────────────────────────────
+  {
+    id: 'productview', label: 'Product Viewed', event: 'commerce.productViews',
+    rows: [
+      { section: 'ACDL push — "Product viewed" attributes' },
+      R('acdl.event',                            'ACDL',        'Product viewed',                        'Product viewed'),
+      R('acdl.product_id',                       'ACDL',        'RB-JKT-2024',                           'RB-JKT-2024'),
+      R('acdl.product_name',                     'ACDL',        '2024 Team Jacket',                      '2024 Team Jacket'),
+      R('acdl.product_brand',                    'ACDL',        'Red Bull Racing',                       'Red Bull Racing'),
+      R('acdl.product_category',                 'ACDL',        'Apparel',                               'Apparel'),
+      R('acdl.product_price',                    'ACDL',        '159.99',                                '159.99'),
+      R('acdl.PageID',                           'ACDL',        'MERCHANDISE',                           'MERCHANDISE'),
+
+      { section: 'Adobe Edge XDM — commerce.productViews' },
+      R('xdm.eventType',                         'XDM',         'commerce.productViews',                 'commerce.productViews'),
+      R('xdm.commerce.productViews.value',       'XDM',         '1',                                     '1'),
+      R('xdm.productListItems[0].SKU',           'XDM',         'RB-JKT-2024',                           'RB-JKT-2024'),
+      R('xdm.productListItems[0].name',          'XDM',         '2024 Team Jacket',                      '2024 Team Jacket'),
+      R('xdm.productListItems[0].priceTotal',    'XDM',         '159.99',                                '159.99'),
+      R('xdm.productListItems[0].currencyCode',  'XDM',         'USD',                                   'USD'),
+
+      { section: 'gridboxLayer — Product state' },
+      R('product[0].productInfo.productID',      'gridboxLayer','RB-JKT-2024',                           'RB-JKT-2024'),
+      R('product[0].productInfo.brand',          'gridboxLayer','Red Bull Racing',                       'Red Bull Racing'),
+      R('product[0].category.primaryCategory',   'gridboxLayer','Apparel',                               'Apparel'),
+      R('product[0].productInfo.productDetails.apparel.name', 'gridboxLayer','2024 Team Jacket',         '2024 Team Jacket'),
+      R('product[0].productInfo.productDetails.apparel.price.totalPrice.amount','gridboxLayer','159.99', '159.99'),
+    ]
+  },
+
+  // ── STEP 3b ────────────────────────────────────────────────────────────
+  {
+    id: 'addtocart', label: 'Add to Cart', event: 'commerce.productListAdds',
+    rows: [
+      { section: 'ACDL push — "Add to cart" attributes' },
+      R('acdl.event',                            'ACDL',        'Add to cart',                           'Add to cart'),
+      R('acdl.product_id',                       'ACDL',        'RB-JKT-2024',                           'RB-JKT-2024'),
+      R('acdl.product_name',                     'ACDL',        '2024 Team Jacket',                      '2024 Team Jacket'),
+      R('acdl.product_price',                    'ACDL',        '159.99',                                '159.99'),
+      R('acdl.product_category',                 'ACDL',        'Apparel',                               'Apparel'),
+      R('acdl.product_quantity',                 'ACDL',        '1',                                     '1'),
+      R('acdl.cart_total',                       'ACDL',        '159.99',                                '159.99'),
+      R('acdl.item_count',                       'ACDL',        '1',                                     '1'),
+      R('acdl.currency',                         'ACDL',        'USD',                                   'USD'),
+      R('acdl.PageID',                           'ACDL',        'MERCHANDISE',                           'MERCHANDISE'),
+
+      { section: 'Adobe Edge XDM — commerce.productListAdds' },
+      R('xdm.eventType',                         'XDM',         'commerce.productListAdds',              'commerce.productListAdds'),
+      R('xdm.commerce.productListAdds.value',    'XDM',         '1',                                     '1'),
+      R('xdm.productListItems[0].SKU',           'XDM',         'RB-JKT-2024',                           'RB-JKT-2024'),
+      R('xdm.productListItems[0].name',          'XDM',         '2024 Team Jacket',                      '2024 Team Jacket'),
+      R('xdm.productListItems[0].priceTotal',    'XDM',         '159.99',                                '159.99'),
+      R('xdm.productListItems[0].quantity',      'XDM',         '1',                                     '1'),
+      R('xdm.productListItems[0].currencyCode',  'XDM',         'USD',                                   'USD'),
+
+      { section: 'gridboxLayer.cart — state after add' },
+      R('cart.cartInfo.cartID',                  'gridboxLayer','present',                               'D8IHXC5PTQT71LTO'),
+      R('cart.item[0].productInfo.productID',    'gridboxLayer','RB-JKT-2024',                           'RB-JKT-2024'),
+      R('cart.item[0].productInfo.quantity',     'gridboxLayer','1',                                     '1'),
+      R('cart.price.totalPrice.amount',          'gridboxLayer','159.99',                                '159.99'),
+      R('cart.price.totalPrice.currency',        'gridboxLayer','USD',                                   'USD'),
+    ]
+  },
+
+  // ── STEP 4 ─────────────────────────────────────────────────────────────
+  {
+    id: 'cart', label: 'View Cart', event: 'commerce.productListViews',
+    rows: [
+      { section: 'gridboxLayer.page — Cart Page Identity' },
+      R('page.pageInfo.pageID',                  'gridboxLayer','CART',                                  'CART'),
+      R('page.pageInfo.pageName',                'gridboxLayer','Shopping Cart - Racing F1',             'Shopping Cart - Racing F1'),
+      R('page.category.pageType',                'gridboxLayer','cart',                                  'cart'),
+      R('page.category.primaryCategory',         'gridboxLayer','ecommerce',                             'ecommerce'),
+
+      { section: 'ACDL push — "View cart" attributes' },
+      R('acdl.event',                            'ACDL',        'View cart',                             'View cart'),
+      R('acdl.cart_total',                       'ACDL',        '159.99',                               '159.99'),
+      R('acdl.item_count',                       'ACDL',        '1',                                    '1'),
+      R('acdl.product_id',                       'ACDL',        'RB-JKT-2024',                          'RB-JKT-2024'),
+      R('acdl.product_quantity',                 'ACDL',        '1',                                    '1'),
+      R('acdl.product_price',                    'ACDL',        '159.99',                               '159.99'),
+      R('acdl.currency',                         'ACDL',        'USD',                                  'USD'),
+
+      { section: 'Adobe Edge XDM — commerce.productListViews' },
+      R('xdm.eventType',                         'XDM',         'commerce.productListViews',            'commerce.productListViews'),
+      R('xdm.commerce.productListViews.value',   'XDM',         '1',                                    '1'),
+    ]
+  },
+
+  // ── STEP 5 ─────────────────────────────────────────────────────────────
+  {
+    id: 'checkout', label: 'Checkout', event: 'commerce.checkouts',
+    rows: [
+      { section: 'gridboxLayer.page — Checkout Identity' },
+      R('page.pageInfo.pageID',                  'gridboxLayer','CHECKOUT',                              'CHECKOUT'),
+      R('page.pageInfo.pageName',                'gridboxLayer','Checkout - Racing F1',                  'Checkout - Racing F1'),
+      R('page.category.pageType',                'gridboxLayer','checkout',                              'checkout'),
+      R('page.category.primaryCategory',         'gridboxLayer','ecommerce',                             'ecommerce'),
+
+      { section: 'ACDL push — "BeginCheckout" attributes' },
+      R('acdl.event',                            'ACDL',        'BeginCheckout',                        'BeginCheckout'),
+      R('acdl.cart_total',                       'ACDL',        '175.99',                               '175.99'),
+      R('acdl.item_count',                       'ACDL',        '1',                                    '1'),
+      R('acdl.currency',                         'ACDL',        'USD',                                  'USD'),
+      R('acdl.item_0_id',                        'ACDL',        'RB-JKT-2024',                          'RB-JKT-2024'),
+      R('acdl.item_0_name',                      'ACDL',        '2024 Team Jacket',                     '2024 Team Jacket'),
+      R('acdl.item_0_qty',                       'ACDL',        '1',                                    '1'),
+      R('acdl.item_0_price',                     'ACDL',        '159.99',                               '159.99'),
+
+      { section: 'Adobe Edge XDM — commerce.checkouts' },
+      R('xdm.eventType',                         'XDM',         'commerce.checkouts',                   'commerce.checkouts'),
+      R('xdm.commerce.checkouts.value',          'XDM',         '1',                                    '1'),
+      R('xdm.productListItems[0].SKU',           'XDM',         'RB-JKT-2024',                          'RB-JKT-2024'),
+      R('xdm.productListItems[0].name',          'XDM',         '2024 Team Jacket',                     '2024 Team Jacket'),
+      R('xdm.productListItems[0].priceTotal',    'XDM',         '159.99',                               '159.99'),
+      R('xdm.productListItems[0].quantity',      'XDM',         '1',                                    '1'),
+      R('xdm.productListItems[0].currencyCode',  'XDM',         'USD',                                  'USD'),
+    ]
+  },
+
+  // ── STEP 6 ─────────────────────────────────────────────────────────────
+  {
+    id: 'purchase', label: 'Purchase', event: 'commerce.purchases',
+    rows: [
+      { section: 'gridboxLayer.page — Confirmation Identity' },
+      R('page.pageInfo.pageID',                  'gridboxLayer','CONFIRMATION',                          'CONFIRMATION'),
+      R('page.pageInfo.pageName',                'gridboxLayer','Order Confirmed - Racing F1',           'Order Confirmed - Racing F1'),
+      R('page.category.pageType',                'gridboxLayer','confirmation',                          'confirmation'),
+      R('page.category.primaryCategory',         'gridboxLayer','ecommerce',                             'ecommerce'),
+
+      { section: 'ACDL push — "Purchase" attributes' },
+      R('acdl.event',                            'ACDL',        'Purchase',                              'Purchase'),
+      R('acdl.transaction_id',                   'ACDL',        'RF1-INSPECT-001',                       'RF1-INSPECT-001'),
+      R('acdl.transaction_total',                'ACDL',        '183.18',                                '183.18'),
+      R('acdl.transaction_tax',                  'ACDL',        '13.2',                                  '13.2'),
+      R('acdl.transaction_shipping',             'ACDL',        '9.99',                                  '9.99'),
+      R('acdl.currency',                         'ACDL',        'USD',                                   'USD'),
+      R('acdl.item_count',                       'ACDL',        '1',                                     '1'),
+      R('acdl.item_0_id',                        'ACDL',        'RB-JKT-2024',                           'RB-JKT-2024'),
+      R('acdl.item_0_name',                      'ACDL',        '2024 Team Jacket',                      '2024 Team Jacket'),
+      R('acdl.item_0_qty',                       'ACDL',        '1',                                     '1'),
+      R('acdl.item_0_price',                     'ACDL',        '159.99',                                '159.99'),
+
+      { section: 'ACDL push — "ClearCart" (post-purchase)' },
+      R('acdl.event',                            'ACDL',        'ClearCart',                             'ClearCart'),
+      R('acdl.items_cleared',                    'ACDL',        '1',                                     '1'),
+      R('acdl.value_cleared',                    'ACDL',        '183.18',                                '183.18'),
+
+      { section: 'Adobe Edge XDM — commerce.purchases' },
+      R('xdm.eventType',                         'XDM',         'commerce.purchases',                    'commerce.purchases'),
+      R('xdm.commerce.purchases.value',          'XDM',         '1',                                     '1'),
+      R('xdm.commerce.order.purchaseID',         'XDM',         'RF1-INSPECT-001',                       'RF1-INSPECT-001'),
+      R('xdm.commerce.order.priceTotal',         'XDM',         '183.18',                                '183.18'),
+      R('xdm.commerce.order.currencyCode',       'XDM',         'USD',                                   'USD'),
+      R('xdm.commerce.order.payments[0].paymentType','XDM',     'credit_card',                           'credit_card'),
+      R('xdm.commerce.order.payments[0].paymentAmount','XDM',   '183.18',                                '183.18'),
+      R('xdm.productListItems[0].SKU',           'XDM',         'RB-JKT-2024',                           'RB-JKT-2024'),
+      R('xdm.productListItems[0].name',          'XDM',         '2024 Team Jacket',                      '2024 Team Jacket'),
+      R('xdm.productListItems[0].priceTotal',    'XDM',         '159.99',                                '159.99'),
+      R('xdm.productListItems[0].quantity',      'XDM',         '1',                                     '1'),
+      R('xdm.productListItems[0].currencyCode',  'XDM',         'USD',                                   'USD'),
+
+      { section: 'Adobe Edge XDM — commerce.productListRemovals (ClearCart)' },
+      R('xdm.eventType',                         'XDM',         'commerce.productListRemovals',          'commerce.productListRemovals'),
+      R('xdm.commerce.productListRemovals.value','XDM',         '1',                                     '1'),
+    ]
+  },
+];
+
+// ── Render ────────────────────────────────────────────────────────────────────
+function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+const tabsEl   = document.getElementById('tabs');
+const panelsEl = document.getElementById('panels');
+
+let grandPass = 0, grandFail = 0;
+
+STEPS.forEach((step, si) => {
+  const color = STEP_COLORS[si];
+  const dataRows = step.rows.filter(r => r.param);
+  const stepPass = dataRows.filter(r => r.pass).length;
+  const stepFail = dataRows.length - stepPass;
+  grandPass += stepPass; grandFail += stepFail;
+
+  // Tab
+  const tab = document.createElement('button');
+  tab.className = 'step-tab' + (si === 0 ? ' active' : '');
+  tab.setAttribute('data-step', step.id);
+  tab.onclick = () => activateTab(step.id);
+  const scoreClass = stepFail === 0 ? 'all-p' : 'has-f';
+  tab.innerHTML = `
+    <div class="step-indicator" style="background:${color}"></div>
+    <span class="step-num" style="color:${color}">STEP ${si+1}</span>
+    <span class="step-name">${esc(step.label)}</span>
+    <span class="step-score ${scoreClass}">${stepPass}/${dataRows.length}</span>
+  `;
+  tabsEl.appendChild(tab);
+
+  // Panel
+  const panel = document.createElement('div');
+  panel.className = 'panel' + (si === 0 ? ' active' : '');
+  panel.id = 'panel-' + step.id;
+
+  let rowNum = 0;
+  const tbodyRows = step.rows.map(row => {
+    if (row.section) {
+      return `<tr class="sec-row"><td>—</td><td colspan="5">${esc(row.section)}</td></tr>`;
+    }
+    rowNum++;
+    const cls = 'dr ' + (row.pass ? 'pass-row' : 'fail-row');
+    const pill = row.pass ? '<span class="pill p">Pass</span>' : '<span class="pill f">Fail</span>';
+    return `<tr class="${cls}">
+      <td class="c-n">${rowNum}</td>
+      <td class="c-p">${esc(row.param)}</td>
+      <td class="c-l">${esc(row.layer)}</td>
+      <td class="c-e">${esc(row.exp)}</td>
+      <td class="c-a">${esc(row.act)}</td>
+      <td class="c-s">${pill}</td>
+    </tr>`;
+  }).join('');
+
+  panel.innerHTML = `<div class="table-wrap"><table>
+    <thead><tr>
+      <th>#</th><th class="c-p">Parameter</th><th class="c-l">Layer</th>
+      <th class="c-e">Expected</th><th class="c-a">Actual</th><th class="c-s">Status</th>
+    </tr></thead>
+    <tbody>${tbodyRows}</tbody>
+  </table></div>`;
+  panelsEl.appendChild(panel);
+});
+
+function activateTab(id) {
+  document.querySelectorAll('.step-tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelector(`[data-step="${id}"]`).classList.add('active');
+  document.getElementById('panel-' + id).classList.add('active');
+}
+
+// ── Summary ───────────────────────────────────────────────────────────────────
+const grandTotal = grandPass + grandFail;
+const pct = Math.round(grandPass / grandTotal * 100);
+document.getElementById('s-pass').textContent  = grandPass;
+document.getElementById('s-fail').textContent  = grandFail;
+document.getElementById('s-rate').textContent  = pct + '%';
+document.getElementById('s-total').textContent = grandTotal;
+document.getElementById('s-breakdown').textContent = STEPS.map((s,i) => {
+  const dr = s.rows.filter(r => r.param);
+  return `${dr.length} ${s.label.toLowerCase()}`;
+}).join(' · ');
+document.getElementById('prog').style.width  = pct + '%';
+document.getElementById('prog-pct').textContent = `${grandPass} / ${grandTotal}`;
+document.getElementById('ts-label').textContent = 'Run: ' + new Date().toLocaleString();
+
+// ── Export CSV ────────────────────────────────────────────────────────────────
+function exportCSV() {
+  const rows = [['Step','Event','#','Parameter','Layer','Expected','Actual','Status']];
+  STEPS.forEach(step => {
+    let n = 0;
+    step.rows.forEach(r => {
+      if (r.param) {
+        n++;
+        rows.push([step.label, step.event, n, r.param, r.layer, r.exp, r.act, r.pass ? 'PASS' : 'FAIL']);
+      }
+    });
+  });
+  const csv = rows.map(r => r.map(c => `"${String(c).replace(/"/g,'""')}"`).join(',')).join('\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+  a.download = 'racing-f1-datalayer-diff.csv';
+  a.click();
+}
+</script>
