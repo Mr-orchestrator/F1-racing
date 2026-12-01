@@ -44,7 +44,7 @@ test('CB-1: consent banner appears on fresh visit', async ({ page }) => {
   await clearConsent(page);
   await page.goto(HOME);
 
-  const banner = page.locator('#rf1-consent-banner');
+  const banner = page.locator('#rf1-banner');
   await expect(banner).toBeVisible({ timeout: 8000 });
 
   // All three primary action buttons present
@@ -62,7 +62,7 @@ test('CB-2: Accept All sets all rf1_consent cookies to 1', async ({ page }) => {
   await page.locator('#rf1-accept-all').click();
 
   // Banner should disappear
-  await expect(page.locator('#rf1-consent-banner')).not.toBeVisible({ timeout: 5000 });
+  await expect(page.locator('#rf1-banner')).not.toBeVisible({ timeout: 5000 });
 
   const cookies = await getConsentCookies(page);
   expect(cookies.necessary).toBe('1');
@@ -80,7 +80,7 @@ test('CB-3: Deny All sets optional cookies to 0, necessary stays 1', async ({ pa
   await page.goto(HOME);
   await page.locator('#rf1-deny-all').click();
 
-  await expect(page.locator('#rf1-consent-banner')).not.toBeVisible({ timeout: 5000 });
+  await expect(page.locator('#rf1-banner')).not.toBeVisible({ timeout: 5000 });
 
   const cookies = await getConsentCookies(page);
   expect(cookies.necessary).toBe('1');
@@ -96,16 +96,10 @@ test('CB-4: Manage panel opens and Save Preferences respects toggles', async ({ 
   await clearConsent(page);
   await page.goto(HOME);
 
-  // Open manage panel and wait for it to be visible
+  // Open manage panel (preference modal) and wait for it to be visible
   await page.locator('#rf1-manage-btn').click();
-  const panel = page.locator('#rf1-manage-panel');
+  const panel = page.locator('#rf1-pref-modal');
   await expect(panel).toBeVisible({ timeout: 5000 });
-
-  // The toggles are inside the panel — force visibility via JS then interact
-  // Enable only Analytics; leave marketing & functional off
-  const analyticsChk  = panel.locator('#rf1-chk-analytics');
-  const marketingChk  = panel.locator('#rf1-chk-marketing');
-  const functionalChk = panel.locator('#rf1-chk-functional');
 
   // Use evaluate to set state directly (checkboxes hidden inside toggle layout)
   await page.evaluate(() => {
@@ -114,8 +108,8 @@ test('CB-4: Manage panel opens and Save Preferences respects toggles', async ({ 
     document.getElementById('rf1-chk-functional').checked = false;
   });
 
-  await page.locator('#rf1-save-prefs').click();
-  await expect(page.locator('#rf1-consent-banner')).not.toBeVisible({ timeout: 5000 });
+  await page.locator('#rf1-pref-save').click();
+  await expect(page.locator('#rf1-banner')).not.toBeVisible({ timeout: 5000 });
 
   const cookies = await getConsentCookies(page);
   expect(cookies.necessary).toBe('1');
@@ -131,12 +125,12 @@ test('CB-5: banner absent on return visit after consent given', async ({ page })
   await clearConsent(page);
   await page.goto(HOME);
   await page.locator('#rf1-accept-all').click();
-  await expect(page.locator('#rf1-consent-banner')).not.toBeVisible();
+  await expect(page.locator('#rf1-banner')).not.toBeVisible();
 
   // Reload — banner must stay hidden
   await page.reload();
   await page.waitForLoadState('domcontentloaded');
-  await expect(page.locator('#rf1-consent-banner')).not.toBeVisible({ timeout: 5000 });
+  await expect(page.locator('#rf1-banner')).not.toBeVisible({ timeout: 5000 });
 });
 
 // ─────────────────────────────────────────────────────────────
@@ -202,7 +196,7 @@ test('CB-8: RF1Consent.reset() clears cookies; banner shows on next visit', asyn
 
   // Reload — banner must reappear
   await page.reload();
-  await expect(page.locator('#rf1-consent-banner')).toBeVisible({ timeout: 8000 });
+  await expect(page.locator('#rf1-banner')).toBeVisible({ timeout: 8000 });
 
   cookies = await getConsentCookies(page);
   expect(Object.keys(cookies).length).toBe(0);
@@ -234,7 +228,7 @@ test('CB-10: banner has role=dialog, aria-modal, and focusable buttons', async (
   await clearConsent(page);
   await page.goto(HOME);
 
-  const banner = page.locator('#rf1-consent-banner');
+  const banner = page.locator('#rf1-banner');
   await expect(banner).toBeVisible();
 
   await expect(banner).toHaveAttribute('role', 'dialog');
@@ -257,13 +251,13 @@ test('CB-11: banner shows on non-index pages too', async ({ page }) => {
   await clearConsent(page);
   await page.goto(BASE + '/merchandise.html');
 
-  await expect(page.locator('#rf1-consent-banner')).toBeVisible({ timeout: 8000 });
+  await expect(page.locator('#rf1-banner')).toBeVisible({ timeout: 8000 });
   await page.locator('#rf1-accept-all').click();
-  await expect(page.locator('#rf1-consent-banner')).not.toBeVisible();
+  await expect(page.locator('#rf1-banner')).not.toBeVisible();
 
   // Navigate to another page — still no banner
   await page.goto(BASE + '/teams.html');
-  await expect(page.locator('#rf1-consent-banner')).not.toBeVisible({ timeout: 5000 });
+  await expect(page.locator('#rf1-banner')).not.toBeVisible({ timeout: 5000 });
 });
 
 // ─────────────────────────────────────────────────────────────

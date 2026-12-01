@@ -8,3 +8,5 @@ mcp-chatbot/
 *.test.js
 docs/
 video/
+video_DEPLOY_EXCLUDE/
+*.mp4
