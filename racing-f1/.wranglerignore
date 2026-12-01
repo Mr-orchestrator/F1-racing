@@ -1,0 +1,10 @@
+node_modules/
+playwright-report/
+test-results/
+tests/
+mcp-chatbot/
+*.zip
+*.spec.js
+*.test.js
+docs/
+video/
